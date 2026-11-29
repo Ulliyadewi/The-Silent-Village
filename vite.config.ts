@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // GitHub Pages serves this repository from /The-Silent-Village/.
+    base: '/The-Silent-Village/',
     plugins: [
       react(),
       tailwindcss(),

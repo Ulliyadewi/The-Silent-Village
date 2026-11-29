@@ -41,6 +41,7 @@ export function buildCharacterRig(
   hairHex = 0x221b18,
   defaultTopHex = 0xe9dcc9,
   defaultBottomHex = 0x4a3d33,
+  genderPresentation: 'male' | 'female' = 'male',
 ): CharacterRig {
   const root = new THREE.Group();
   root.add(makeContactShadow(shadowTex, 0.58));
@@ -116,6 +117,13 @@ export function buildCharacterRig(
   hairTop.position.set(0, 0.2, -0.01);
   const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.32, 0.12), hairMat);
   hairBack.position.set(0, 0.05, -0.19);
+  // Distinct low-poly hairstyle silhouette for female-presenting villagers.
+  const hairSideL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.18), hairMat);
+  hairSideL.position.set(-0.22, -0.02, -0.04);
+  const hairSideR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.18), hairMat);
+  hairSideR.position.set(0.22, -0.02, -0.04);
+  const hairBackLong = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.16), hairMat);
+  hairBackLong.position.set(0, -0.16, -0.2);
   const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.04), eyeMat);
   eyeL.position.set(-0.1, 0.02, 0.22);
   const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.04), eyeMat);
@@ -123,6 +131,9 @@ export function buildCharacterRig(
 
   const headgearGroup = new THREE.Group();
   headGroup.add(headMesh, hairTop, hairBack, eyeL, eyeR, headgearGroup);
+  if (genderPresentation === 'female') {
+    headGroup.add(hairSideL, hairSideR, hairBackLong);
+  }
 
   const accessoryGroup = new THREE.Group();
   bodyPivot.add(leftLeg, rightLeg, hipMesh, torsoMesh, leftArm, rightArm, headGroup, accessoryGroup);

@@ -944,5 +944,99 @@ export function buildRegionalVillagePlan(region: 'jawa' | 'minang' | 'bali', tex
   const well=new THREE.Mesh(new THREE.CylinderGeometry(.8,.9,.65,12),stoneMat);well.position.set(11,.35,-9);plan.add(well);
   const water=new THREE.Mesh(new THREE.CircleGeometry(.62,16),new THREE.MeshStandardMaterial({color:0x4b9cb0,roughness:.25}));water.rotation.x=-Math.PI/2;water.position.set(11,.69,-9);plan.add(water);
   for(const [x,z] of [[-12,5],[12,10],[-12,22]] as number[][]){const bench=new THREE.Mesh(new THREE.BoxGeometry(1.5,.18,.38),woodMat);bench.position.set(x,.42,z);plan.add(bench);}
+  // Region-specific civic landmarks and decorative language.
+  const addBox = (parent: THREE.Group, material: THREE.Material, w:number,h:number,d:number,x:number,y:number,z:number) => {
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
+  };
+  const addTree = (x:number,z:number,leaf:number) => {
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.22,1.8,7),woodMat);
+    trunk.position.set(x,.9,z); trunk.castShadow=true;
+    const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05,1),new THREE.MeshStandardMaterial({color:leaf,roughness:1}));
+    crown.position.set(x,2.25,z); crown.scale.set(1.15,1,.95); crown.castShadow=true;
+    plan.add(trunk,crown);
+  };
+
+  if(region==='jawa'){
+    // Balai desa / pendopo: open-sided civic pavilion with a joglo roof and gamelan display.
+    const pendopo=new THREE.Group(); pendopo.position.set(-13,0,8);
+    addBox(pendopo,stoneMat,8,.32,6,0,.16,0);
+    for(const x of [-3.4,3.4]) for(const z of [-2.4,2.4]){
+      const col=new THREE.Mesh(new THREE.CylinderGeometry(.16,.19,3.15,8),woodMat);
+      col.position.set(x,1.8,z); col.castShadow=true; pendopo.add(col);
+    }
+    const roofA=new THREE.Mesh(new THREE.ConeGeometry(5.2,1.35,4),roofMat);roofA.rotation.y=Math.PI/4;roofA.position.y=3.65;pendopo.add(roofA);
+    const roofB=new THREE.Mesh(new THREE.ConeGeometry(3.2,1.1,4),roofMat);roofB.rotation.y=Math.PI/4;roofB.position.y=4.55;pendopo.add(roofB);
+    // Small gamelan rack and bronze kettle-gong silhouettes.
+    addBox(pendopo,woodMat,2.8,.16,.35,0,1.0,-.7);
+    for(let n=0;n<5;n++){
+      const gong=new THREE.Mesh(new THREE.SphereGeometry(.23,10,8),new THREE.MeshStandardMaterial({color:0xb68a35,metalness:.72,roughness:.32}));
+      gong.scale.set(1,.35,1);gong.position.set(-1.05+n*.52,1.32,-.7);pendopo.add(gong);
+    }
+    plan.add(pendopo);
+    // Lumbung padi, kentongan and batik/wayang yard markers.
+    const lumbung=new THREE.Group();lumbung.position.set(14,0,20);
+    for(const x of [-.75,.75])for(const z of [-.65,.65]){
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,1.65,6),woodMat);post.position.set(x,.82,z);lumbung.add(post);
+    }
+    addBox(lumbung,houseMat,2.1,1.3,1.8,0,1.9,0);
+    const lRoof=new THREE.Mesh(new THREE.ConeGeometry(1.8,1.4,4),roofMat);lRoof.rotation.y=Math.PI/4;lRoof.position.y=3.15;lumbung.add(lRoof);plan.add(lumbung);
+    const kentongan=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,1.25,8),woodMat);kentongan.position.set(-14,.9,-20);kentongan.rotation.z=Math.PI/2;plan.add(kentongan);
+    for(const [x,z] of [[-18,10],[18,-8],[-18,25]] as number[][]) addTree(x,z,0x4f8745);
+  } else if(region==='minang'){
+    // Surau nagari: compact prayer/community hall with a tiered roof and front steps.
+    const surau=new THREE.Group();surau.position.set(-14,0,9);
+    addBox(surau,houseMat,6.2,2.5,5.2,0,1.45,0);
+    addBox(surau,woodMat,1.0,1.8,.16,0,1.0,2.68);
+    for(let step=0;step<3;step++) addBox(surau,stoneMat,1.5,.18,.42,0,.12+step*.2,3.0+step*.38);
+    const sRoof1=new THREE.Mesh(new THREE.ConeGeometry(4.5,1.25,4),roofMat);sRoof1.rotation.y=Math.PI/4;sRoof1.position.y=3.2;surau.add(sRoof1);
+    const sRoof2=new THREE.Mesh(new THREE.ConeGeometry(2.8,1.05,4),roofMat);sRoof2.rotation.y=Math.PI/4;sRoof2.position.y=4.05;surau.add(sRoof2);
+    const finial=new THREE.Mesh(new THREE.ConeGeometry(.18,.65,5),new THREE.MeshStandardMaterial({color:0xd6ad55,metalness:.5,roughness:.4}));finial.position.y=4.85;surau.add(finial);plan.add(surau);
+    // Sasaran adat (open meeting pavilion) and a woven-songket drying frame.
+    const sasaran=new THREE.Group();sasaran.position.set(14,0,-8);
+    addBox(sasaran,stoneMat,5,.25,4,0,.13,0);
+    for(const x of [-2,2])for(const z of [-1.5,1.5]){
+      const col=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,2.7,7),woodMat);col.position.set(x,1.35,z);sasaran.add(col);
+    }
+    const gonjong=new THREE.Mesh(new THREE.ConeGeometry(3.3,1.3,4),roofMat);gonjong.rotation.y=Math.PI/4;gonjong.position.y=3.0;sasaran.add(gonjong);plan.add(sasaran);
+    const loom=new THREE.Group();loom.position.set(14,0,17);
+    addBox(loom,woodMat,2.4,.12,.12,0,1.6,0);
+    for(const x of [-1,1]) addBox(loom,woodMat,.12,1.8,.12,x, .9,0);
+    for(let n=0;n<7;n++) addBox(loom,new THREE.MeshStandardMaterial({color:n%2?0x9c3434:0xd7ad4f}),.12,1.35,.04,-.72+n*.24,.85,.1);
+    plan.add(loom);
+    // Bamboo clumps and carved boundary stones, not generic market stalls.
+    for(const [x,z] of [[-18,-12],[-18,20],[18,22]] as number[][]){
+      for(let n=0;n<5;n++){const bamboo=new THREE.Mesh(new THREE.CylinderGeometry(.045,.06,3.2,5),new THREE.MeshStandardMaterial({color:0x78944a}));bamboo.position.set(x+n*.22,1.6,z);bamboo.rotation.z=(n-2)*.045;plan.add(bamboo);}
+    }
+  } else {
+    // Pura desa: Balinese temple compound with meru shrine roofs and carved split-gate markers.
+    const pura=new THREE.Group();pura.position.set(-14,0,9);
+    addBox(pura,stoneMat,7,.35,6,0,.18,0);
+    for(const x of [-2.8,2.8]) for(const z of [-2.2,2.2]){
+      const shrine=new THREE.Group();shrine.position.set(x,0,z);
+      const base=new THREE.Mesh(new THREE.BoxGeometry(1.2,.75,1.2),new THREE.MeshStandardMaterial({color:0x75665a}));base.position.y=.38;shrine.add(base);
+      for(let tier=0;tier<5;tier++){
+        const roofTier=new THREE.Mesh(new THREE.ConeGeometry(1.05-tier*.13,.32,4),new THREE.MeshStandardMaterial({color:0x292b2c,roughness:.95}));
+        roofTier.rotation.y=Math.PI/4;roofTier.position.y=.95+tier*.38;shrine.add(roofTier);
+      }
+      pura.add(shrine);
+    }
+    const templeWall=new THREE.Mesh(new THREE.BoxGeometry(6.8,1.8,.35),new THREE.MeshStandardMaterial({color:0x8c5140}));templeWall.position.set(0,.95,-2.8);pura.add(templeWall);plan.add(pura);
+    // Wantilan community pavilion and kulkul (village alarm drum) tower.
+    const wantilan=new THREE.Group();wantilan.position.set(14,0,-8);
+    addBox(wantilan,stoneMat,6,.28,4.8,0,.14,0);
+    for(const x of [-2.5,2.5])for(const z of [-1.9,1.9]){const col=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,2.8,8),woodMat);col.position.set(x,1.4,z);wantilan.add(col);}
+    const wRoof=new THREE.Mesh(new THREE.ConeGeometry(4,1.35,4),roofMat);wRoof.rotation.y=Math.PI/4;wRoof.position.y=3.2;wantilan.add(wRoof);plan.add(wantilan);
+    const kulkul=new THREE.Group();kulkul.position.set(14,0,17);
+    for(const x of [-.65,.65]){const post=new THREE.Mesh(new THREE.BoxGeometry(.16,3,.16),woodMat);post.position.set(x,1.5,0);kulkul.add(post);}
+    addBox(kulkul,woodMat,1.8,.22,.35,0,2.8,0);
+    const drum=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.9,10),new THREE.MeshStandardMaterial({color:0x9b6038}));drum.rotation.z=Math.PI/2;drum.position.y=2.1;kulkul.add(drum);plan.add(kulkul);
+    // Penjor poles and small canang offerings around the temple courtyard.
+    for(const x of [-18,-12,12,18]){
+      const pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.075,4.5,6),woodMat);pole.position.set(x,.2,24);pole.rotation.z=x<0?-.12:.12;plan.add(pole);
+      const curve=new THREE.Mesh(new THREE.TorusGeometry(.42,.055,6,12,Math.PI),new THREE.MeshStandardMaterial({color:0x6d8e43}));curve.position.set(x+(x<0?-.35:.35),3.9,24);curve.rotation.z=x<0?-.5:.5;plan.add(curve);
+    }
+    for(const [x,z] of [[-18,-12],[-18,20],[18,22]] as number[][]) addTree(x,z,0x2f784b);
+  }
   return plan;
 }

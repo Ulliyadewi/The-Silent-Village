@@ -31,24 +31,43 @@ class SoundEngine {
   public startAmbientMusic() {
     if (this.isMusicPlaying) return;
     this.isMusicPlaying = true;
-    // Pelog / Slendro inspired soft pentatonic chime loop
-    const scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33];
-    const pattern = [0, 2, 3, 4, 2, 5, 3, 1];
+    // Original regional motifs: pentatonic colors inspired by, not copied from, local traditions.
+    const motifs = {
+      jawa: { scale: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25], pattern: [0, 2, 3, 2, 4, 3, 1, 2], wave: 'sine' as OscillatorType, interval: 880 },
+      minang: { scale: [293.66, 349.23, 392.0, 440.0, 523.25, 587.33], pattern: [0, 2, 4, 3, 5, 4, 2, 1], wave: 'triangle' as OscillatorType, interval: 760 },
+      bali: { scale: [246.94, 293.66, 369.99, 440.0, 493.88, 587.33], pattern: [0, 3, 4, 2, 5, 3, 1, 4], wave: 'sine' as OscillatorType, interval: 690 },
+    };
+    const motif = motifs[this.currentRegion];
+    const scale = motif.scale;
+    const pattern = motif.pattern;
 
     const playNote = () => {
       if (!this.isMusicPlaying) return;
       if (this.musicVol > 0.01 && this.ctx && this.ctx.state === 'running') {
         const freq = scale[pattern[this.musicStep % pattern.length]];
-        this.playTone(freq, 1.4, 'sine', this.musicVol * 0.06, 0.08);
+        this.playTone(freq, 1.4, motif.wave, this.musicVol * 0.06, 0.08);
         if (this.musicStep % 4 === 0) {
           this.playTone(freq * 0.5, 2.2, 'triangle', this.musicVol * 0.04, 0.15);
         }
         this.musicStep++;
       }
-      this.musicTimer = window.setTimeout(playNote, 950);
+      this.musicTimer = window.setTimeout(playNote, motif.interval);
     };
 
     this.musicTimer = window.setTimeout(playNote, 600);
+  }
+
+  private currentRegion: 'jawa' | 'minang' | 'bali' = 'jawa';
+
+  public setRegionalMusic(region: 'jawa' | 'minang' | 'bali') {
+    if (this.currentRegion === region) return;
+    this.currentRegion = region;
+    if (this.isMusicPlaying) {
+      if (this.musicTimer !== null) clearTimeout(this.musicTimer);
+      this.musicTimer = null;
+      this.musicStep = 0;
+      this.startAmbientMusic();
+    }
   }
 
   public unlockAudio() {

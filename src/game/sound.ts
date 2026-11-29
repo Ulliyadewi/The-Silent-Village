@@ -34,7 +34,7 @@ class SoundEngine {
   private currentRegion: 'jawa' | 'minang' | 'bali' = 'jawa';
   private readonly tracks: Partial<Record<'jawa' | 'minang' | 'bali', string>> = {
     jawa: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/%EA%A6%95%EA%A6%B8%EA%A6%A7%EA%A7%80%EA%A6%AD%EA%A6%8F%EA%A7%80%EA%A6%95%EA%A6%A7%EA%A7%80%EA%A6%AD%EA%A6%8F%EA%A7%80%EA%A6%B1%EA%A6%B8%EA%A7%BC.oga',
-    bali: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Bali_-_Janger.wav',
+    bali: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Don_Dapdape_(Balinese_Folksong).wav',
   };
 
   public startAmbientMusic() {

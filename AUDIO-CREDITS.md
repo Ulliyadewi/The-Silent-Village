@@ -1,7 +1,7 @@
 # Music sources and license notes
 
-- Jawa — **Cublak-Cublak Suweng** vocal recording (Ogg): [Wikimedia Commons file page](https://commons.wikimedia.org/wiki/File:%EA%A6%95%EA%A6%B8%EA%A7%A7%EA%A7%80%EA%AD%AD%EA%A7%8F%EA%A7%80%EA%AD%AD%EA%A7%8F%EA%A7%B1%EA%A7%B8%EA%A7%BC.oga). Licensed CC BY-SA 4.0; attribution: Kinanthi Nugroho and Fandy Aprianto Rohman.
-- Bali — **Janger** vocal folk song recording: [Wikimedia Commons category](https://commons.wikimedia.org/wiki/Category:WikiDendang). Verify the individual audio file description and attribution before redistributing the audio binary.
-- Minangkabau — no verified openly licensed vocal folk-song recording was found in this research pass. Short Lingua Libre recordings are spoken-word pronunciations and are not used as music. The game therefore does not substitute rock, synthesized music, or unrelated regional songs.
+- **Jawa — Cublak-Cublak Suweng**: vocal folk-song recording. [Wikimedia Commons file page](https://commons.wikimedia.org/wiki/File:Jawa_Tengah_-_Cublak-Cublak_Suweng.wav). Use subject to the license and attribution listed on the file page.
+- **Bali — Don Dapdape (Gending Rare)**: traditional Balinese children's folk song, sung recording by Anggabuana, released under **CC BY-SA 4.0**. [Wikimedia Commons file page](https://commons.wikimedia.org/wiki/File:Don_Dapdape_(Balinese_Folksong).wav). Attribution and ShareAlike apply.
+- **Minangkabau**: no verified openly licensed vocal folk-song recording was found in this research pass. The available Lingua Libre clips are short spoken-word pronunciations, not songs, so they are not substituted for music. Minang region therefore fades to silence until a genuine traditional vocal song with a compatible license is sourced.
 
-The game streams the sourced recordings; it does not bundle them. Regional transitions use a 2.4-second crossfade.
+Regional changes use a 2.4-second crossfade. Third-party audio is streamed from Wikimedia Commons and is not bundled in the repository.

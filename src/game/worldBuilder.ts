@@ -896,8 +896,8 @@ export function buildVillageAlleys(region: 'jawa' | 'minang' | 'bali', tex: Vill
     }
     village.add(home);
   };
-  buildHome(-5.5, -8.2, 1, 0); buildHome(5.5, -8.2, -1, 1);
-  buildHome(-5.5, -0.1, 1, 2); buildHome(5.5, 5.7, -1, 3); buildHome(-5.5, 9.6, 1, 4);
+  buildHome(-7.6, -10.2, 1, 0); buildHome(7.6, -10.2, -1, 1);
+  buildHome(-7.6, 0.2, 1, 2); buildHome(7.6, 10.6, -1, 3); buildHome(-7.6, 21.0, 1, 4);
   return village;
 }
 
@@ -934,7 +934,7 @@ export function buildRegionalVillagePlan(region: 'jawa' | 'minang' | 'bali', tex
     plan.add(g);
   };
   // Four residential clusters, each facing an alley rather than forming a single row.
-  [[-6,-16],[6,-16],[-6,-7],[6,-7],[-6,1],[6,1],[-6,12],[6,12],[-6,21],[6,21]].forEach(([x,z],i)=>home(x,z,i));
+  [[-8.5,-19],[8.5,-19],[-8.5,-9],[8.5,-9],[-8.5,2],[8.5,2],[-8.5,14],[8.5,14],[-8.5,26],[8.5,26]].forEach(([x,z],i)=>home(x,z,i));
   // A community pavilion / market canopy at the intersection.
   const pavilion=new THREE.Group();pavilion.position.set(0,0,7);
   const deck=new THREE.Mesh(new THREE.BoxGeometry(6,.18,4),woodMat);deck.position.y=.15;pavilion.add(deck);

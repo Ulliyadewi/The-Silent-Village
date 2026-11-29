@@ -327,16 +327,43 @@ export class VillageSceneController {
       for(const z of [-10,0,10]) { const lane=new THREE.Mesh(new THREE.BoxGeometry(1.35,0.045,8),laneMat);lane.position.set(center+7,0.035,z);this.scene.add(lane); }
     }
 
+    // Green highland foothills form a natural buffer between each village and the distant mountain range.
+    const hillMat = new THREE.MeshStandardMaterial({ color: 0x668f50, roughness: 1 });
+    const hillLightMat = new THREE.MeshStandardMaterial({ color: 0x7da85d, roughness: 1 });
+    const hillTreeTrunk = new THREE.MeshStandardMaterial({ color: 0x62432e, roughness: 1 });
+    const hillTreeLeaf = new THREE.MeshStandardMaterial({ color: 0x3f7842, roughness: 1 });
+    for (const center of [-34, 0, 34]) {
+      const hillSpecs: [number,number,number,number,number][] = [
+        [-16,-43,12,7,0],[-7,-49,14,9,1],[4,-44,13,7,0],[15,-50,12,8,1],
+      ];
+      for (const [dx,z,r,h,variant] of hillSpecs) {
+        const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 7), variant ? hillLightMat : hillMat);
+        hill.scale.set(r,h,r*0.72); hill.position.set(center+dx,h*0.58,z); hill.castShadow=true; hill.receiveShadow=true; this.scene.add(hill);
+        // Broad conservative collision footprint: Alex cannot walk through the foothill mass.
+        this.staticColliders.push({minX:center+dx-r*0.82,maxX:center+dx+r*0.82,minZ:z-r*0.52,maxZ:z+r*0.52,minY:0,maxY:h*1.2});
+      }
+      // Tree belt on the village-facing side of the hills.
+      for(let i=0;i<13;i++){
+        const x=center-17+i*2.8; const z=-34-(i%3)*1.5;
+        const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.32,2.4,6),hillTreeTrunk);
+        trunk.position.set(x,1.2,z); trunk.castShadow=true;
+        const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.45,1),hillTreeLeaf);
+        crown.position.set(x,3.0,z); crown.scale.set(1.15,0.9,1.0); crown.castShadow=true;
+        this.scene.add(trunk,crown);
+        this.staticColliders.push({minX:x-0.38,maxX:x+0.38,minZ:z-0.38,maxZ:z+0.38,minY:0,maxY:4.4});
+      }
+    }
+
     // Distant Volcanic Mountains (Natural Horizon)
     const mtnMat = new THREE.MeshStandardMaterial({ color: 0x324756, roughness: 0.95 });
     const mtnPeakMat = new THREE.MeshStandardMaterial({ color: 0x485f6e, roughness: 0.9 });
     const mountains: [number, number, number, number][] = [
-      [-42, -40, 18, 22],
-      [-18, -46, 22, 26],
-      [8, -48, 24, 30],
-      [36, -42, 20, 24],
-      [-52, -14, 16, 18],
-      [54, -12, 17, 19],
+      [-48, -86, 19, 25],
+      [-17, -94, 23, 30],
+      [16, -98, 25, 34],
+      [48, -88, 21, 27],
+      [-68, -62, 17, 21],
+      [68, -62, 18, 22],
     ];
     mountains.forEach(([mx, mz, r, h]) => {
       const base = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), mtnMat);
@@ -703,6 +730,12 @@ export class VillageSceneController {
   public setMode(mode: SceneMode, levelId?: number) {
     this.mode = mode;
     if (mode === 'panorama' || mode === 'preview') soundEngine.startMenuMusic();
+    if (mode === 'panorama') {
+      this.progressionGates.forEach((gate) => { gate.visible = false; });
+      this.lockedDistrictOverlays.forEach((overlay) => { overlay.visible = false; });
+    } else if (mode === 'gameplay') {
+      this.refreshProgressionGates();
+    }
     if (mode === 'gameplay') {
       const musicRegion = levelId === 1 ? 'jawa' : levelId === 2 ? 'minang' : 'bali';
       this.currentMusicRegion = musicRegion;
@@ -1024,29 +1057,19 @@ export class VillageSceneController {
 
   private updateAlexAndCamera(dt: number, elapsed: number) {
     if (this.mode === 'panorama') {
-      // Alex strolls gently along the cobblestone path connecting all 3 districts
-      const t = elapsed * 0.22;
-      const targetX = Math.sin(t) * 19;
-      const dx = targetX - this.alexPos.x;
-      this.alexPos.x = targetX;
-      this.alexPos.z = 5.2 + Math.sin(elapsed * 0.5) * 0.35;
-      this.alexPos.y = this.groundHeightAt(this.alexPos.x, this.alexPos.z);
-      this.alexYaw = dx >= 0 ? Math.PI / 2 : -Math.PI / 2;
-      this.animateWalkRig(this.alexRig, 1.0, elapsed);
-
+      // Static wide panorama: all three regional maps remain visible and unlocked on the title screen.
+      this.alexPos.set(0, 0, 8 + Math.sin(elapsed * 0.35) * 0.22);
       this.alexRig.root.position.copy(this.alexPos);
-      this.alexRig.root.rotation.y = this.alexYaw;
-
-      // Smooth cinematic pan across the 3 districts
-      const panX = Math.sin(elapsed * 0.13) * 14;
-      _camPosTarget.set(panX, 11.5, 22.5 + Math.cos(elapsed * 0.13) * 2.5);
-      _lookTarget.set(panX * 0.7, 2.2, -0.5);
-      this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camPosTarget.x, 2.2, dt);
-      this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camPosTarget.y, 2.2, dt);
-      this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _camPosTarget.z, 2.2, dt);
-      _camTarget.x = THREE.MathUtils.damp(_camTarget.x, _lookTarget.x, 2.2, dt);
-      _camTarget.y = THREE.MathUtils.damp(_camTarget.y, _lookTarget.y, 2.2, dt);
-      _camTarget.z = THREE.MathUtils.damp(_camTarget.z, _lookTarget.z, 2.2, dt);
+      this.alexRig.root.rotation.y = Math.PI;
+      this.animateWalkRig(this.alexRig, 0.18, elapsed);
+      _camPosTarget.set(0, 30, 70);
+      _lookTarget.set(0, 1.2, -7);
+      this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camPosTarget.x, 1.8, dt);
+      this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camPosTarget.y, 1.8, dt);
+      this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _camPosTarget.z, 1.8, dt);
+      _camTarget.x = THREE.MathUtils.damp(_camTarget.x, _lookTarget.x, 1.8, dt);
+      _camTarget.y = THREE.MathUtils.damp(_camTarget.y, _lookTarget.y, 1.8, dt);
+      _camTarget.z = THREE.MathUtils.damp(_camTarget.z, _lookTarget.z, 1.8, dt);
       this.camera.lookAt(_camTarget);
       return;
     }

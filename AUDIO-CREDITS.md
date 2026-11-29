@@ -1,7 +1,7 @@
-# Regional map music and attribution
+# Audio credits and licensing
 
-- Jawa: **Cublak-Cublak Suweng**, vocal folk-song recording. [Wikimedia Commons file page](https://commons.wikimedia.org/wiki/File:Jawa_Tengah_-_Cublak-Cublak_Suweng.wav).
-- Bali: **Don Dapdape (Gending Rare)**, vocal Balinese children's folk song performed by Anggabuana, licensed CC BY-SA 4.0. [Wikimedia Commons file page](https://commons.wikimedia.org/wiki/File:Don_Dapdape_(Balinese_Folksong).wav).
-- Minangkabau: no verified open-licensed full-length vocal traditional song identified. Do not use short Lingua Libre word pronunciations as background music or replace with a copyrighted commercial recording without permission.
+- **Jawa — Gundhul-Gundhul Pacul**: vocal recording by Putri Sari Wahyuningsih and Sekar Kinanthi Kidung Wening, CC BY-SA 4.0. Source: https://commons.wikimedia.org/wiki/File:Gundul-Gundul_Pacul.ogg
+- **Bali — Don Dapdape (Gending Rare)**: vocal Balinese folk song by Anggabuana, CC BY-SA 4.0. Source: https://commons.wikimedia.org/wiki/File:Don_Dapdape_(Balinese_Folksong).wav
+- **Minangkabau — Saluang Jo Dendang**: the existing candidate file https://commons.wikimedia.org/wiki/File:Sampel_Musik_MInang_Sambutan.ogg remains provisional. Its file page and recording license/content could not be verified in this pass. Do not describe it as a verified Saluang Jo Dendang vocal recording until its provenance and license are confirmed.
 
-Music is selected from the active map/region. Browser audio playback is started again on the first gameplay key or pointer gesture to satisfy autoplay restrictions. Regional track changes use a 2.4-second crossfade.
+The game streams these Commons recordings from their source pages using Special:Redirect/file. Attribution and license terms are retained here. Changes made: regional audio routing and map environment.

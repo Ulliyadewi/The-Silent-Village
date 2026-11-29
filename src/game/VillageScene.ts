@@ -20,6 +20,7 @@ export interface ProximityTarget {
   id: string;
   label: string;
   levelId: number;
+  npcName?: string;
 }
 
 export interface VillageSceneCallbacks {
@@ -68,6 +69,7 @@ export class VillageSceneController {
     activity: 'walk' | 'work' | 'idle';
     wanderRadius: number;
     interactive: boolean;
+    gender: 'male' | 'female';
   }[] = [];
 
   private collectibles: {
@@ -344,7 +346,7 @@ export class VillageSceneController {
     const jokoHome = new THREE.Vector3(-18.5, 0, 2.2);
     joko.root.position.copy(jokoHome);
     this.scene.add(joko.root);
-    this.npcs.push({ levelId: 1, name: 'Pak Joko', rig: joko, home: jokoHome, phase: 0.2, activity: 'walk', wanderRadius: 1.15, interactive: true });
+    this.npcs.push({ levelId: 1, name: 'Pak Joko', rig: joko, home: jokoHome, phase: 0.2, activity: 'walk', wanderRadius: 1.15, interactive: true, gender: 'male' });
 
     const sari = buildCharacterRig(this.textures.contactShadow, 0xe4b68c, 0x1e1818);
     applyAlexLoadout(sari, {
@@ -357,7 +359,7 @@ export class VillageSceneController {
     const sariHome = new THREE.Vector3(0.5, 0, 1.5);
     sari.root.position.copy(sariHome);
     this.scene.add(sari.root);
-    this.npcs.push({ levelId: 2, name: 'Uni Sari', rig: sari, home: sariHome, phase: 2.1, activity: 'walk', wanderRadius: 1.15, interactive: true });
+    this.npcs.push({ levelId: 2, name: 'Uni Sari', rig: sari, home: sariHome, phase: 2.1, activity: 'walk', wanderRadius: 1.15, interactive: true, gender: 'female' });
 
     const made = buildCharacterRig(this.textures.contactShadow, 0xdba97d, 0x1c1a1a);
     applyAlexLoadout(made, {
@@ -370,7 +372,7 @@ export class VillageSceneController {
     const madeHome = new THREE.Vector3(17.8, 0, 2.5);
     made.root.position.copy(madeHome);
     this.scene.add(made.root);
-    this.npcs.push({ levelId: 3, name: 'Bli Made', rig: made, home: madeHome, phase: 4.0, activity: 'walk', wanderRadius: 1.15, interactive: true });
+    this.npcs.push({ levelId: 3, name: 'Bli Made', rig: made, home: madeHome, phase: 4.0, activity: 'walk', wanderRadius: 1.15, interactive: true, gender: 'male' });
 
     // Ambient villagers animate the village but leave mission dialogue to the three main NPCs.
     const addVillager = (
@@ -383,20 +385,21 @@ export class VillageSceneController {
       skin: number,
       hair: number,
       wanderRadius = 0.8,
+      gender: 'male' | 'female' = 'male',
     ) => {
-      const rig = buildCharacterRig(this.textures.contactShadow, skin, hair);
+      const rig = buildCharacterRig(this.textures.contactShadow, skin, hair, 0xe9dcc9, 0x4a3d33, gender);
       applyAlexLoadout(rig, loadout);
       const home = new THREE.Vector3(...position);
       rig.root.position.copy(home);
       this.scene.add(rig.root);
-      this.npcs.push({ levelId, name, rig, home, phase, activity, wanderRadius, interactive: false });
+      this.npcs.push({ levelId, name, rig, home, phase, activity, wanderRadius, interactive: true, gender });
     };
 
     // Kampung Jawa
     addVillager(1, 'Bu Rini', [-24.0, 0, 3.4], 1.4, 'work', {
       top: 'top-beskap', bottom: 'bot-kain-batik', headgear: 'head-blangkon',
       accessory: null, fullSet: null,
-    }, 0xd9a679, 0x34251e, 0);
+    }, 0xd9a679, 0x34251e, 0, 'female');
     addVillager(1, 'Mas Darto', [-12.8, 0, -0.8], 3.2, 'walk', {
       top: 'top-surjan', bottom: 'bot-kain-batik', headgear: 'head-blangkon',
       accessory: null, fullSet: null,
@@ -406,7 +409,7 @@ export class VillageSceneController {
     addVillager(2, 'Uni Laila', [-5.7, 0, 3.7], 2.6, 'work', {
       top: 'top-kaos-petualang', bottom: 'bot-kain-batik', headgear: 'head-deta',
       accessory: 'acc-selendang-songket', fullSet: null,
-    }, 0xe4b68c, 0x2a1d1a, 0);
+    }, 0xe4b68c, 0x2a1d1a, 0, 'female');
     addVillager(2, 'Uda Rafi', [6.4, 0, -0.2], 5.1, 'walk', {
       top: 'top-beskap', bottom: 'bot-kain-batik', headgear: 'head-deta',
       accessory: null, fullSet: null,
@@ -416,7 +419,7 @@ export class VillageSceneController {
     addVillager(3, 'Ni Luh', [12.5, 0, 3.7], 0.8, 'work', {
       top: 'top-kaos-petualang', bottom: 'bot-celana-kain', headgear: 'head-udeng',
       accessory: 'acc-kalung-bunga-bali', fullSet: null,
-    }, 0xe0ad83, 0x2a201a, 0);
+    }, 0xe0ad83, 0x2a201a, 0, 'female');
     addVillager(3, 'Wayan', [24.8, 0, -0.5], 4.4, 'walk', {
       top: 'top-surjan', bottom: 'bot-celana-kain', headgear: 'head-udeng',
       accessory: null, fullSet: null,
@@ -1008,6 +1011,7 @@ export class VillageSceneController {
           id: `npc-${npc.levelId}`,
           label: `Bicara dengan ${npc.name}`,
           levelId: npc.levelId,
+          npcName: npc.name,
         };
       }
     }

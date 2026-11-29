@@ -4,6 +4,7 @@ import { createVillageTextures, VillageTextures } from './textures';
 import {
   applyAlexLoadout,
   buildBaliDistrict,
+  buildVillageAlleys,
   buildCharacterRig,
   buildJawaDistrict,
   buildMinangDistrict,
@@ -336,6 +337,12 @@ export class VillageSceneController {
     bali.position.set(18.5, 0, -2.5);
     this.scene.add(bali);
     this.registerStaticColliders(bali);
+    const jawaHomes = buildVillageAlleys('jawa', this.textures);
+    jawaHomes.position.set(-18.5, 0, -2.5); this.scene.add(jawaHomes); this.registerStaticColliders(jawaHomes);
+    const minangHomes = buildVillageAlleys('minang', this.textures);
+    minangHomes.position.set(0.5, 0, -2.5); this.scene.add(minangHomes); this.registerStaticColliders(minangHomes);
+    const baliHomes = buildVillageAlleys('bali', this.textures);
+    baliHomes.position.set(18.5, 0, -2.5); this.scene.add(baliHomes); this.registerStaticColliders(baliHomes);
 
     // Visible wooden gates mark the two progression boundaries.
     const gateWood = new THREE.MeshStandardMaterial({ color: 0x684329, roughness: 0.88 });
@@ -378,6 +385,18 @@ export class VillageSceneController {
       veil.position.set(centerX, 0.085, 2.1);
       this.scene.add(veil);
       this.lockedDistrictOverlays.push(veil);
+      const curtains = [
+        { w: 17.4, h: 10, x: centerX, z: -8.9, ry: 0 },
+        { w: 17.4, h: 10, x: centerX, z: 13.1, ry: 0 },
+        { w: 22, h: 10, x: centerX - 8.7, z: 2.1, ry: Math.PI / 2 },
+        { w: 22, h: 10, x: centerX + 8.7, z: 2.1, ry: Math.PI / 2 },
+      ];
+      for (const curtain of curtains) {
+        const wall = new THREE.Mesh(new THREE.PlaneGeometry(curtain.w, curtain.h),
+          new THREE.MeshBasicMaterial({ color: 0x050812, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }));
+        wall.position.set(curtain.x, curtain.h / 2, curtain.z); wall.rotation.y = curtain.ry;
+        this.scene.add(wall); this.lockedDistrictOverlays.push(wall);
+      }
     }
     this.refreshProgressionGates();
   }

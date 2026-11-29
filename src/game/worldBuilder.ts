@@ -851,3 +851,52 @@ export function buildBaliDistrict(tex: VillageTextures): THREE.Group {
   addDistrictDecorations(group, 'bali', woodMat, stoneMat, ijukMat, goldMat, lanternGlow);
   return group;
 }
+
+
+export function buildVillageAlleys(region: 'jawa' | 'minang' | 'bali', tex: VillageTextures): THREE.Group {
+  const village = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ map: tex.teakWood, roughness: 0.82 });
+  const plaster = new THREE.MeshStandardMaterial({ color: region === 'bali' ? 0xbcae91 : region === 'minang' ? 0xc9a77b : 0xd9c5a5, roughness: 0.94 });
+  const roof = new THREE.MeshStandardMaterial({ map: region === 'bali' ? tex.baliIjuk : region === 'minang' ? tex.minangRoof : tex.jogloRoof, roughness: 0.88 });
+  const stone = new THREE.MeshStandardMaterial({ color: 0x8c877d, roughness: 0.96 });
+  const road = new THREE.MeshStandardMaterial({ color: 0x9a907f, roughness: 1 });
+  const green = new THREE.MeshStandardMaterial({ color: 0x567b42, roughness: 1 });
+  const path = (x: number, z: number, w: number, d: number) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(w, 0.055, d), road);
+    p.position.set(x, 0.035, z); p.receiveShadow = true; village.add(p);
+  };
+  path(0, 0, 2.6, 22);
+  path(-5.1, -5.2, 7.6, 1.65);
+  path(5.0, 2.8, 7.8, 1.65);
+  path(-4.8, 8.0, 7.2, 1.5);
+
+  const buildHome = (x: number, z: number, facing: 1 | -1, variant: number) => {
+    const home = new THREE.Group(); home.position.set(x, 0, z); home.rotation.y = facing === 1 ? 0 : Math.PI;
+    const w = variant % 2 === 0 ? 3.9 : 3.5; const d = 3.8;
+    // Thin floor is intentionally non-colliding so Alex can enter the home.
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), wood);
+    floor.position.y = 0.06; floor.receiveShadow = true; home.add(floor);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(w, 2.35, 0.16), plaster); back.position.set(0, 1.35, -d / 2);
+    const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.35, d), plaster); sideL.position.set(-w / 2, 1.35, 0);
+    const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.35, d), plaster); sideR.position.set(w / 2, 1.35, 0);
+    home.add(back, sideL, sideR);
+    for (const px of [-w / 2 + 0.16, w / 2 - 0.16]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.55, 0.18), wood); post.position.set(px, 1.3, d / 2 - 0.08); home.add(post);
+    }
+    const roofMesh = new THREE.Mesh(new THREE.ConeGeometry(w * 0.78, 1.35, 4), roof);
+    roofMesh.rotation.y = Math.PI / 4; roofMesh.position.y = 3.15; roofMesh.castShadow = true; home.add(roofMesh);
+    const table = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 0.65), wood); table.position.set(0.45, 0.72, -0.55);
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.18, 0.28), wood); bench.position.set(-0.55, 0.48, -0.75);
+    const mat = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.045, 0.8), green); mat.position.set(-0.45, 0.29, 0.45);
+    home.add(table, bench, mat);
+    const yard = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, 0.07, 1.5), green); yard.position.set(0, 0.025, d / 2 + 0.9); home.add(yard);
+    for (let step = 0; step < 3; step++) {
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.07, 0.42), stone);
+      slab.position.set(0, 0.08, d / 2 + 0.28 + step * 0.48); home.add(slab);
+    }
+    village.add(home);
+  };
+  buildHome(-5.5, -8.2, 1, 0); buildHome(5.5, -8.2, -1, 1);
+  buildHome(-5.5, -0.1, 1, 2); buildHome(5.5, 5.7, -1, 3); buildHome(-5.5, 9.6, 1, 4);
+  return village;
+}

@@ -37,16 +37,16 @@ import { soundEngine } from '../game/sound';
 
 type PauseSubView = 'menu' | 'dictionary' | 'wardrobe' | 'settings';
 
-const NPC_DIALOGUES: Record<string, { greeting: string; phrase: string; meaning: string; topic: string }> = {
-  'Pak Joko': { greeting: 'Sugeng rawuh, Alex. Saya sedang merawat halaman pendopo. Di desa, pekerjaan kecil seperti menyapu dan menata halaman dilakukan bersama.', phrase: 'Aku arep nyapu latar dhisik.', meaning: 'Saya akan menyapu halaman dahulu.', topic: 'Gotong royong menjaga lingkungan' },
-  'Bu Rini': { greeting: 'Halo, Alex. Saya baru selesai menyiapkan sayuran dari kebun untuk dimasak. Hasil kebun biasanya dibagi dengan tetangga.', phrase: 'Aku lagi masak sayur.', meaning: 'Saya sedang memasak sayur.', topic: 'Memasak dan berbagi hasil kebun' },
-  'Mas Darto': { greeting: 'Pagi, Alex. Saya hendak ke sawah untuk memeriksa saluran air. Kalau aliran lancar, tanaman padi bisa tumbuh baik.', phrase: 'Aku arep menyang sawah.', meaning: 'Saya akan pergi ke sawah.', topic: 'Merawat sawah dan saluran air' },
-  'Uni Sari': { greeting: 'Selamat datang di rumah gadang, Alex. Saya sedang menyiapkan benang untuk menenun. Motif songket diwariskan dan dikerjakan dengan teliti.', phrase: 'Ambo sadang manatun.', meaning: 'Saya sedang menenun.', topic: 'Menenun songket' },
-  'Uni Laila': { greeting: 'Hai, Alex. Saya baru pulang dari pasar membawa bahan untuk makan siang keluarga. Di nagari, kabar tetangga sering bertukar saat berbelanja.', phrase: 'Ambo ka pasa.', meaning: 'Saya pergi ke pasar.', topic: 'Belanja kebutuhan keluarga' },
-  'Uda Rafi': { greeting: 'Salamaik datang, Alex. Saya sedang memperbaiki pagar kebun agar tanaman tidak dimakan ternak.', phrase: 'Ambo mancaliak kabun.', meaning: 'Saya sedang melihat kebun.', topic: 'Menjaga kebun dan ternak' },
-  'Bli Made': { greeting: 'Om Swastiastu, Alex. Saya sedang menata perlengkapan untuk kegiatan banjar. Warga saling membantu menyiapkan kebutuhan bersama.', phrase: 'Tiang jagi ka banjar.', meaning: 'Saya akan pergi ke banjar.', topic: 'Kegiatan bersama di banjar' },
-  'Ni Luh': { greeting: 'Halo, Alex. Saya sedang menyiram tanaman kamboja di halaman. Tanaman dirawat agar halaman tetap asri.', phrase: 'Tiang nyiram don.', meaning: 'Saya sedang menyiram tanaman.', topic: 'Merawat tanaman halaman' },
-  'Wayan': { greeting: 'Selamat datang, Alex. Saya baru selesai membantu menyiapkan perlengkapan upacara bersama warga.', phrase: 'Tiang nulung ring banjar.', meaning: 'Saya membantu di banjar.', topic: 'Membantu kegiatan warga' },
+const NPC_DIALOGUES: Record<string, { greeting: string; phrase: string; meaning: string; topic: string; signId: string }> = {
+  'Pak Joko': { greeting: 'Sugeng rawuh, Alex. Saya sedang merawat halaman pendopo. Di desa, pekerjaan kecil seperti menyapu dan menata halaman dilakukan bersama.', phrase: 'Aku arep nyapu latar dhisik.', meaning: 'Saya akan menyapu halaman dahulu.', topic: 'Gotong royong menjaga lingkungan', signId: 'rumah' },
+  'Bu Rini': { greeting: 'Halo, Alex. Saya baru selesai menyiapkan sayuran dari kebun untuk dimasak. Hasil kebun biasanya dibagi dengan tetangga.', phrase: 'Aku lagi masak sayur.', meaning: 'Saya sedang memasak sayur.', topic: 'Memasak dan berbagi hasil kebun', signId: 'makan' },
+  'Mas Darto': { greeting: 'Pagi, Alex. Saya hendak ke sawah untuk memeriksa saluran air. Kalau aliran lancar, tanaman padi bisa tumbuh baik.', phrase: 'Aku arep menyang sawah.', meaning: 'Saya akan pergi ke sawah.', topic: 'Merawat sawah dan saluran air', signId: 'jalan' },
+  'Uni Sari': { greeting: 'Selamat datang di rumah gadang, Alex. Saya sedang menyiapkan benang untuk menenun. Motif songket diwariskan dan dikerjakan dengan teliti.', phrase: 'Ambo sadang manatun.', meaning: 'Saya sedang menenun.', topic: 'Menenun songket', signId: 'kain' },
+  'Uni Laila': { greeting: 'Hai, Alex. Saya baru pulang dari pasar membawa bahan untuk makan siang keluarga. Di nagari, kabar tetangga sering bertukar saat berbelanja.', phrase: 'Ambo ka pasa.', meaning: 'Saya pergi ke pasar.', topic: 'Belanja kebutuhan keluarga', signId: 'ibu' },
+  'Uda Rafi': { greeting: 'Salamaik datang, Alex. Saya sedang memperbaiki pagar kebun agar tanaman tidak dimakan ternak.', phrase: 'Ambo mancaliak kabun.', meaning: 'Saya sedang melihat kebun.', topic: 'Menjaga kebun dan ternak', signId: 'belajar' },
+  'Bli Made': { greeting: 'Om Swastiastu, Alex. Saya sedang menata perlengkapan untuk kegiatan banjar. Warga saling membantu menyiapkan kebutuhan bersama.', phrase: 'Tiang jagi ka banjar.', meaning: 'Saya akan pergi ke banjar.', topic: 'Kegiatan bersama di banjar', signId: 'terima-kasih' },
+  'Ni Luh': { greeting: 'Halo, Alex. Saya sedang menyiram tanaman kamboja di halaman. Tanaman dirawat agar halaman tetap asri.', phrase: 'Tiang nyiram don.', meaning: 'Saya sedang menyiram tanaman.', topic: 'Merawat tanaman halaman', signId: 'buku' },
+  'Wayan': { greeting: 'Selamat datang, Alex. Saya baru selesai membantu menyiapkan perlengkapan upacara bersama warga.', phrase: 'Tiang nulung ring banjar.', meaning: 'Saya membantu di banjar.', topic: 'Membantu kegiatan warga', signId: 'minum' },
 };
 
 
@@ -167,9 +167,9 @@ export function GameplayHud({
         .filter((e): e is NonNullable<typeof e> => Boolean(e))
     : [];
 
-  const currentSign = taughtSigns[signIdx];
-  const currentQuiz = dialogLevel?.quizzes[quizIdx];
   const npcStory = activeNpcName ? NPC_DIALOGUES[activeNpcName] : undefined;
+  const currentSign = (npcStory?.signId ? BISINDO_ENTRIES.find((entry) => entry.id === npcStory.signId) : null) || taughtSigns[signIdx];
+  const currentQuiz = dialogLevel?.quizzes[quizIdx];
 
   const handleSelectAnswer = (optIndex: number) => {
     if (!currentQuiz || !dialogLevel || quizFeedback?.ok) return;
@@ -439,6 +439,7 @@ export function GameplayHud({
                 </div>
 
                 <BisindoSignViewer entry={currentSign} compact />
+                <p className="text-[10px] text-[#795b42]">Animasi 3D prototipe kosakata. Gerakan perlu divalidasi bersama penutur Tuli/Juru Bahasa Isyarat sebelum dinyatakan sebagai materi BISINDO yang tervalidasi.</p>
 
                 <div className="text-xs text-[#4a3323] font-medium">
                   <strong className="text-[#24170f]">Arti:</strong> {currentSign.meaning}

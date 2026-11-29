@@ -25,36 +25,26 @@ class SoundEngine {
 
   public setVolumes(musicVolumePct: number, sfxVolumePct: number) {
     this.musicVol = Math.max(0, Math.min(1, musicVolumePct / 100));
+    if (this.musicAudio) this.musicAudio.volume = this.musicVol;
     this.sfxVol = Math.max(0, Math.min(1, sfxVolumePct / 100));
   }
 
+  private musicAudio: HTMLAudioElement | null = null;
+
   public startAmbientMusic() {
     if (this.isMusicPlaying) return;
+    const vocalTracks: Partial<Record<'jawa' | 'minang' | 'bali', string>> = {
+      jawa: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Jawa_Tengah_-_Cublak-Cublak_Suweng.wav',
+      bali: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Bali_-_Janger.wav',
+    };
+    const source = vocalTracks[this.currentRegion];
     this.isMusicPlaying = true;
-    // Original regional motifs: pentatonic colors inspired by, not copied from, local traditions.
-    const motifs = {
-      jawa: { scale: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25], pattern: [0, 2, 3, 2, 4, 3, 1, 2], wave: 'sine' as OscillatorType, interval: 880 },
-      minang: { scale: [293.66, 349.23, 392.0, 440.0, 523.25, 587.33], pattern: [0, 2, 4, 3, 5, 4, 2, 1], wave: 'triangle' as OscillatorType, interval: 760 },
-      bali: { scale: [246.94, 293.66, 369.99, 440.0, 493.88, 587.33], pattern: [0, 3, 4, 2, 5, 3, 1, 4], wave: 'sine' as OscillatorType, interval: 690 },
-    };
-    const motif = motifs[this.currentRegion];
-    const scale = motif.scale;
-    const pattern = motif.pattern;
-
-    const playNote = () => {
-      if (!this.isMusicPlaying) return;
-      if (this.musicVol > 0.01 && this.ctx && this.ctx.state === 'running') {
-        const freq = scale[pattern[this.musicStep % pattern.length]];
-        this.playTone(freq, 1.4, motif.wave, this.musicVol * 0.06, 0.08);
-        if (this.musicStep % 4 === 0) {
-          this.playTone(freq * 0.5, 2.2, 'triangle', this.musicVol * 0.04, 0.15);
-        }
-        this.musicStep++;
-      }
-      this.musicTimer = window.setTimeout(playNote, motif.interval);
-    };
-
-    this.musicTimer = window.setTimeout(playNote, 600);
+    if (!source) return; // No mismatched instrumental substitute for Minangkabau.
+    this.musicAudio = new Audio(source);
+    this.musicAudio.loop = true;
+    this.musicAudio.preload = 'none';
+    this.musicAudio.volume = this.musicVol;
+    this.musicAudio.play().catch(() => { this.isMusicPlaying = false; });
   }
 
   private currentRegion: 'jawa' | 'minang' | 'bali' = 'jawa';
@@ -63,6 +53,7 @@ class SoundEngine {
     if (this.currentRegion === region) return;
     this.currentRegion = region;
     if (this.isMusicPlaying) {
+      if (this.musicAudio) { this.musicAudio.pause(); this.musicAudio.src = ''; this.musicAudio = null; }
       if (this.musicTimer !== null) clearTimeout(this.musicTimer);
       this.musicTimer = null;
       this.musicStep = 0;
@@ -78,6 +69,7 @@ class SoundEngine {
 
   public stopAmbientMusic() {
     this.isMusicPlaying = false;
+    if (this.musicAudio) { this.musicAudio.pause(); this.musicAudio.src = ''; this.musicAudio = null; }
     if (this.musicTimer !== null) {
       clearTimeout(this.musicTimer);
       this.musicTimer = null;

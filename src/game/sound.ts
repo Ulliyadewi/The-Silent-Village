@@ -66,6 +66,7 @@ class SoundEngine {
       if (this.musicTimer !== null) clearTimeout(this.musicTimer);
       this.musicTimer = null;
       this.musicStep = 0;
+      this.isMusicPlaying = false;
       this.startAmbientMusic();
     }
   }

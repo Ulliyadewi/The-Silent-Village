@@ -1124,15 +1124,7 @@ export function buildVillageAlleys(region: 'jawa' | 'minang' | 'bali', tex: Vill
       const bush=new THREE.Mesh(new THREE.IcosahedronGeometry(.58,1),leaf);bush.position.set(x,.45,z);bush.scale.set(1.3,.8,1);village.add(bush);
       const flowers=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),blossom);flowers.position.set(x,.9,z);village.add(flowers);
     }
-    // Stone-lined water channel and two small bridges on the far western edge, away from the transit road.
-    const waterMat=new THREE.MeshPhysicalMaterial({color:0x3b96b0,roughness:.2,clearcoat:.8});
-    const stream=new THREE.Mesh(new THREE.BoxGeometry(2.0,.12,35),waterMat);stream.position.set(-30,.04,-1);village.add(stream);
-    for(const z of [-10,8]){
-      const bridge=new THREE.Group();bridge.position.set(-30,0,z);
-      addBox(bridge,wood,3.2,.2,2.2,0,.45,0);
-      for(const x of [-1.35,1.35])addBox(bridge,wood,.12,.8,2.2,x,.82,0);
-      village.add(bridge);
-    }
+    // Removed the decorative stream and bridges so the Minangkabau-side paths remain open.
     // Stone fence encloses the adat compound but leaves the southern entrance and main east-west road open.
     for(const x of [-28,-21,-14,-7,7,14,21,28]){
       for(const z of [-22,24]){

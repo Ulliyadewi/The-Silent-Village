@@ -1,5 +1,7 @@
-# Audio attribution and licensing
+# Regional map music and attribution
 
-- Jawa — Cublak-Cublak Suweng: [Wikimedia Commons file page](https://commons.wikimedia.org/wiki/File:Jawa_Tengah_-_Cublak-Cublak_Suweng.wav). Check the file page for current author and license terms.
-- Bali — Don Dapdape (Balinese Folksong): [Wikimedia Commons file page](https://commons.wikimedia.org/wiki/File:Don_Dapdape_(Balinese_Folksong).wav), CC BY-SA 4.0.
-- Minangkabau — a traditional vocal recording suitable for game redistribution has not yet been verified. The Smithsonian Folkways catalog documents vocal Salawat Dulang, but the commercial recording is not a permissively licensed asset. Do not stream or bundle it without permission. Short Minangkabau pronunciation recordings are not songs and are not substituted.
+- Jawa: **Cublak-Cublak Suweng**, vocal folk-song recording. [Wikimedia Commons file page](https://commons.wikimedia.org/wiki/File:Jawa_Tengah_-_Cublak-Cublak_Suweng.wav).
+- Bali: **Don Dapdape (Gending Rare)**, vocal Balinese children's folk song performed by Anggabuana, licensed CC BY-SA 4.0. [Wikimedia Commons file page](https://commons.wikimedia.org/wiki/File:Don_Dapdape_(Balinese_Folksong).wav).
+- Minangkabau: no verified open-licensed full-length vocal traditional song identified. Do not use short Lingua Libre word pronunciations as background music or replace with a copyrighted commercial recording without permission.
+
+Music is selected from the active map/region. Browser audio playback is started again on the first gameplay key or pointer gesture to satisfy autoplay restrictions. Regional track changes use a 2.4-second crossfade.

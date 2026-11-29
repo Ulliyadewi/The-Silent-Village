@@ -55,7 +55,7 @@ class SoundEngine {
     const audio = new Audio(this.tracks[this.currentRegion]!);
     audio.loop = true; audio.preload = 'auto'; audio.volume = 0;
     this.musicAudio = audio; this.isMusicPlaying = true;
-    audio.play().then(() => this.fadeAudio(audio, this.musicVol, 1.8)).catch(() => { this.isMusicPlaying = false; });
+    audio.play().then(() => this.fadeAudio(audio, this.musicVol, 1.8)).catch(() => { if(this.musicAudio===audio)this.musicAudio=null; this.isMusicPlaying = false; });
   }
 
   private fadeAudio(audio: HTMLAudioElement, target: number, seconds: number, onDone?: () => void) {
@@ -78,14 +78,15 @@ class SoundEngine {
     const next = new Audio(nextUrl); next.loop = true; next.preload = 'auto'; next.volume = 0;
     this.outgoingAudio = this.musicAudio;
     this.musicAudio = next;
+    next.addEventListener('error', () => { if(this.musicAudio===next){this.musicAudio=this.outgoingAudio;this.outgoingAudio=null;} }, {once:true});
     next.play().then(() => {
       this.fadeAudio(next, this.musicVol, 2.4);
       if (this.outgoingAudio) this.fadeAudio(this.outgoingAudio, 0, 2.4, () => { this.outgoingAudio?.pause(); this.outgoingAudio = null; });
       this.isMusicPlaying = true;
-    }).catch(() => { this.musicAudio = this.outgoingAudio; this.outgoingAudio = null; });
+    }).catch(() => { if(this.musicAudio===next)this.musicAudio = this.outgoingAudio; this.outgoingAudio = null; this.isMusicPlaying=!!this.musicAudio; });
   }
 
-  public unlockAudio() { this.ensureContext(); if(!this.musicAudio) this.startMenuMusic(); }
+  public unlockAudio() { this.ensureContext(); if(this.tracks[this.currentRegion]) this.setRegionalMusic(this.currentRegion); else this.startMenuMusic(); }
   public stopAmbientMusic() {
     this.isMusicPlaying = false;
     if(this.menuTimer!==null){clearInterval(this.menuTimer);this.menuTimer=null;}

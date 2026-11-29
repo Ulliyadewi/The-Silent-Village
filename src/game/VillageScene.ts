@@ -806,6 +806,7 @@ export class VillageSceneController {
 
   private onKeyDown = (e: KeyboardEvent) => {
     this.heldKeys.add(e.code);
+    if (this.mode === 'gameplay') soundEngine.unlockAudio();
     if (this.mode === 'gameplay') {
       if (e.code === 'Space') {
         this.jumpQueued = true;
@@ -825,6 +826,7 @@ export class VillageSceneController {
   };
 
   private onPointerDown = (e: PointerEvent) => {
+    if (this.mode === 'gameplay') soundEngine.unlockAudio();
     if (this.mode === 'preview') {
       this.isDraggingPreview = true;
       this.lastPointerX = e.clientX;

@@ -938,7 +938,9 @@ export function buildVillageAlleys(region: 'jawa' | 'minang' | 'bali', tex: Vill
       return g;
     };
     // Houses are separated into small compounds on side lanes, not repeated as one long row.
-    const homes:[number,number,number][]=[[-14,-15,0],[-14,-2,1],[-14,15,2],[14,-16,3],[14,-2,4],[14,15,5]];
+    // Keep the eastern edge of Kampung Jawa clear: this is the cross-region corridor to Nagari Minangkabau.
+    // Residential plots stay on the western side; no house footprint may occupy the connector.
+    const homes:[number,number,number][]=[[-14,-15,0],[-14,-2,1],[-14,15,2]];
     homes.forEach(([x,z,i])=>building(i%2?'Rumah Warga':'Omah Kampung',x,z,3.7,3.5,'home'));
     building('Warung Desa',-14,7,4.2,3.5,'warung');
     building('Puskesmas Desa',14,-8,4.6,3.8,'clinic');

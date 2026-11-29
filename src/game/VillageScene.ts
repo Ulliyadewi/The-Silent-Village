@@ -237,7 +237,7 @@ export class VillageSceneController {
       this.scene.add(spur);
     });
 
-    // Winding River between Jawa & Minangkabau (around x = -9)
+    // River boundary between Minangkabau and Bali; the bridge below keeps the inter-region road connected.
     const waterMat = new THREE.MeshPhysicalMaterial({
       map: this.textures.water,
       color: 0x3b96b0,
@@ -248,7 +248,7 @@ export class VillageSceneController {
     });
     const river = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 90), waterMat);
     river.rotation.x = -Math.PI / 2;
-    river.position.set(-17, 0.04, 0);
+    river.position.set(17, 0.04, 0);
     river.receiveShadow = true;
     this.scene.add(river);
 
@@ -258,9 +258,9 @@ export class VillageSceneController {
     pond.position.set(23.5, 0.045, 8.8);
     this.scene.add(pond);
 
-    // Wooden Arch Bridge over river at z = 5.2, x = -17
+    // Wooden Arch Bridge over the Minangkabau–Bali river at the main-road crossing.
     const bridgeGroup = new THREE.Group();
-    bridgeGroup.position.set(-17, 0, 5.2);
+    bridgeGroup.position.set(17, 0, 5.2);
     const woodMat = new THREE.MeshStandardMaterial({ map: this.textures.teakWood, roughness: 0.78 });
     for (let i = -3; i <= 3; i++) {
       const plank = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.18, 3.2), woodMat);
@@ -423,8 +423,9 @@ export class VillageSceneController {
       this.scene.add(gate);
       this.progressionGates.push(gate);
     };
-    makeGate(-17, 5.2);
-    makeGate(17, 5.2);
+    // Keep progression gates beside the road, not across the walkable corridor or bridge.
+    makeGate(-17, -3.2);
+    makeGate(17, -3.2);
 
     // Each locked region is grouped so the whole night overlay disappears when unlocked.
     for (const centerX of [0, 34]) {

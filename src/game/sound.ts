@@ -3,7 +3,7 @@ class SoundEngine {
   private ctx: AudioContext | null = null;
   private musicTimer: number | null = null;
   private musicStep = 0;
-  private musicVol = 0.45;
+  private musicVol = 0.68;
   private sfxVol = 0.7;
   private isMusicPlaying = false;
   private menuOscillators: OscillatorNode[] = [];
@@ -45,10 +45,10 @@ class SoundEngine {
     if (this.menuGain && this.menuTimer !== null) return;
     this.stopAmbientMusic();
     const ctx=this.ensureContext(); if(!ctx) return;
-    const gain=ctx.createGain(); gain.gain.value=0.0001; gain.connect(ctx.destination); gain.gain.linearRampToValueAtTime(this.musicVol*0.16,ctx.currentTime+1.2); this.menuGain=gain;
+    const gain=ctx.createGain(); gain.gain.value=0.0001; gain.connect(ctx.destination); gain.gain.linearRampToValueAtTime(this.musicVol*0.34,ctx.currentTime+1.2); this.menuGain=gain;
     // Neutral, gentle title/menu theme; reused by non-gameplay screens and previews.
     const notes=[261.63,329.63,392,329.63,293.66,349.23,392,349.23]; let idx=0;
-    const play=()=>{ if(!this.menuGain||!this.ctx)return; const osc=this.ctx.createOscillator();const g=this.ctx.createGain();osc.type='sine';osc.frequency.value=notes[idx++%notes.length];g.gain.setValueAtTime(0.0001,this.ctx.currentTime);g.gain.linearRampToValueAtTime(0.16,this.ctx.currentTime+0.08);g.gain.exponentialRampToValueAtTime(0.0001,this.ctx.currentTime+1.1);osc.connect(g);g.connect(this.menuGain);osc.start();osc.stop(this.ctx.currentTime+1.15);};
+    const play=()=>{ if(!this.menuGain||!this.ctx)return; const osc=this.ctx.createOscillator();const g=this.ctx.createGain();osc.type='sine';osc.frequency.value=notes[idx++%notes.length];g.gain.setValueAtTime(0.0001,this.ctx.currentTime);g.gain.linearRampToValueAtTime(0.28,this.ctx.currentTime+0.08);g.gain.exponentialRampToValueAtTime(0.0001,this.ctx.currentTime+1.1);osc.connect(g);g.connect(this.menuGain);osc.start();osc.stop(this.ctx.currentTime+1.15);};
     play(); this.menuTimer=window.setInterval(play,720); this.isMusicPlaying=true;
   }
 

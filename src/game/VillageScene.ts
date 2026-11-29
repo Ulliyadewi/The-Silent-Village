@@ -61,6 +61,10 @@ export class VillageSceneController {
   private previewYaw = 0.35;
   private isDraggingPreview = false;
   private lastPointerX = 0;
+  private lastPointerY = 0;
+  private isDraggingCamera = false;
+  private cameraOrbitYaw = 0;
+  private cameraOrbitPitch = 0.28;
 
   private npcs: {
     levelId: number;
@@ -772,6 +776,8 @@ export class VillageSceneController {
     window.addEventListener('blur', this.onBlur);
 
     const dom = this.renderer.domElement;
+    dom.style.cursor = 'grab';
+    dom.style.touchAction = 'none';
     dom.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
@@ -801,6 +807,11 @@ export class VillageSceneController {
     if (this.mode === 'preview') {
       this.isDraggingPreview = true;
       this.lastPointerX = e.clientX;
+    } else if (this.mode === 'gameplay' && e.button === 0) {
+      this.isDraggingCamera = true;
+      this.lastPointerX = e.clientX;
+      this.lastPointerY = e.clientY;
+      this.renderer.domElement.style.cursor = 'grabbing';
     }
   };
 
@@ -810,10 +821,24 @@ export class VillageSceneController {
       this.lastPointerX = e.clientX;
       this.previewYaw += dx * 0.012 * this.cameraSensitivity;
     }
+    if (this.isDraggingCamera && this.mode === 'gameplay') {
+      const dx = e.clientX - this.lastPointerX;
+      const dy = e.clientY - this.lastPointerY;
+      this.lastPointerX = e.clientX;
+      this.lastPointerY = e.clientY;
+      this.cameraOrbitYaw -= dx * 0.006 * this.cameraSensitivity;
+      this.cameraOrbitPitch = THREE.MathUtils.clamp(
+        this.cameraOrbitPitch + dy * 0.004 * this.cameraSensitivity,
+        -0.05,
+        0.82,
+      );
+    }
   };
 
   private onPointerUp = () => {
     this.isDraggingPreview = false;
+    this.isDraggingCamera = false;
+    this.renderer.domElement.style.cursor = 'grab';
   };
 
   private handleResize() {
@@ -1031,11 +1056,10 @@ export class VillageSceneController {
     let mx = this.touchMove.x;
     let mz = this.touchMove.y;
 
-    const useWasd = this.controlScheme === 'wasd';
-    const up = useWasd ? this.heldKeys.has('KeyW') : this.heldKeys.has('ArrowUp');
-    const down = useWasd ? this.heldKeys.has('KeyS') : this.heldKeys.has('ArrowDown');
-    const left = useWasd ? this.heldKeys.has('KeyA') : this.heldKeys.has('ArrowLeft');
-    const right = useWasd ? this.heldKeys.has('KeyD') : this.heldKeys.has('ArrowRight');
+    const up = this.heldKeys.has('KeyW') || this.heldKeys.has('ArrowUp');
+    const down = this.heldKeys.has('KeyS') || this.heldKeys.has('ArrowDown');
+    const left = this.heldKeys.has('KeyA') || this.heldKeys.has('ArrowLeft');
+    const right = this.heldKeys.has('KeyD') || this.heldKeys.has('ArrowRight');
 
     if (up) mz -= 1;
     if (down) mz += 1;
@@ -1118,10 +1142,12 @@ export class VillageSceneController {
     }
 
     // Smooth third-person follow camera
+    const cameraDistance = 12.6;
+    const horizontalDistance = Math.cos(this.cameraOrbitPitch) * cameraDistance;
     _camPosTarget.set(
-      this.alexPos.x,
-      this.alexPos.y + 6.4,
-      this.alexPos.z + 10.8,
+      this.alexPos.x + Math.sin(this.cameraOrbitYaw) * horizontalDistance,
+      this.alexPos.y + 2.2 + Math.sin(this.cameraOrbitPitch) * cameraDistance,
+      this.alexPos.z + Math.cos(this.cameraOrbitYaw) * horizontalDistance,
     );
     _lookTarget.set(this.alexPos.x, this.alexPos.y + 1.2, this.alexPos.z - 0.8);
     const dampSpeed = 6.5 * this.cameraSensitivity;

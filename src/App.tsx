@@ -57,6 +57,7 @@ export default function App() {
       progress.settings.controlScheme,
     );
     sceneRef.current?.setFoundCollectibles(progress.foundCollectibles);
+    sceneRef.current?.setUnlockedLevels(progress.unlockedLevels);
   }, [progress]);
 
   // Award XP helper with animated floating delta

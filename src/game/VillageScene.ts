@@ -98,6 +98,9 @@ export class VillageSceneController {
   private foundCollectibleIds = new Set<string>();
   private staticColliders: { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number }[] = [];
   private currentMusicRegion: 'jawa' | 'minang' | 'bali' | null = null;
+  private unlockedLevels = new Set<number>([1]);
+  private lockedDistrictOverlays: THREE.Mesh[] = [];
+  private progressionGates: THREE.Group[] = [];
   private signGestureRemaining = 0;
   private signGestureSeed = 0;
 
@@ -333,6 +336,59 @@ export class VillageSceneController {
     bali.position.set(18.5, 0, -2.5);
     this.scene.add(bali);
     this.registerStaticColliders(bali);
+
+    // Visible wooden gates mark the two progression boundaries.
+    const gateWood = new THREE.MeshStandardMaterial({ color: 0x684329, roughness: 0.88 });
+    const gateTrim = new THREE.MeshStandardMaterial({ color: 0xd4a85b, roughness: 0.62, metalness: 0.18 });
+    const makeGate = (x: number, z: number) => {
+      const gate = new THREE.Group();
+      gate.position.set(x, 0, z);
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.65, 0.32), gateWood);
+        post.position.set(0, 1.32, side * 2.6);
+        post.castShadow = true;
+        gate.add(post);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.16, 0.48), gateTrim);
+        cap.position.set(0, 2.7, side * 2.6);
+        gate.add(cap);
+      }
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 5.4), gateTrim);
+      beam.position.y = 2.45;
+      gate.add(beam);
+      const lattice = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.45, 4.7), gateWood);
+      lattice.position.set(0, 0.82, 0);
+      gate.add(lattice);
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.42, 1.7), gateTrim);
+      plaque.position.set(0, 1.9, 0);
+      gate.add(plaque);
+      this.scene.add(gate);
+      this.progressionGates.push(gate);
+    };
+    makeGate(-9.2, 5.2);
+    makeGate(9.1, 5.2);
+
+    // A translucent charcoal veil darkens regions that have not been unlocked.
+    const veilMaterial = new THREE.MeshBasicMaterial({
+      color: 0x10131b, transparent: true, opacity: 0.72,
+      depthWrite: false, side: THREE.DoubleSide,
+    });
+    for (const centerX of [0.5, 18.5]) {
+      const veil = new THREE.Mesh(new THREE.PlaneGeometry(17.4, 22), veilMaterial.clone());
+      veil.rotation.x = -Math.PI / 2;
+      veil.position.set(centerX, 0.085, 2.1);
+      this.scene.add(veil);
+      this.lockedDistrictOverlays.push(veil);
+    }
+    this.refreshProgressionGates();
+  }
+
+  private refreshProgressionGates() {
+    const minangOpen = this.unlockedLevels.has(2);
+    const baliOpen = this.unlockedLevels.has(3);
+    if (this.progressionGates[0]) this.progressionGates[0].visible = !minangOpen;
+    if (this.progressionGates[1]) this.progressionGates[1].visible = !baliOpen;
+    if (this.lockedDistrictOverlays[0]) this.lockedDistrictOverlays[0].visible = !minangOpen;
+    if (this.lockedDistrictOverlays[1]) this.lockedDistrictOverlays[1].visible = !baliOpen;
   }
 
   private buildActors() {
@@ -641,6 +697,11 @@ export class VillageSceneController {
 
   public updateAlexLoadout(loadout: EquippedLoadout) {
     applyAlexLoadout(this.alexRig, loadout);
+  }
+
+  public setUnlockedLevels(ids: number[]) {
+    this.unlockedLevels = new Set([1, ...ids]);
+    this.refreshProgressionGates();
   }
 
   public setFoundCollectibles(ids: string[]) {
@@ -977,18 +1038,22 @@ export class VillageSceneController {
       mz /= Math.max(1, mag);
       const moveSpeed = 6.2;
       const nextX = THREE.MathUtils.clamp(this.alexPos.x + mx * moveSpeed * dt, -26, 26);
-      const nextZ = THREE.MathUtils.clamp(this.alexPos.z + mz * moveSpeed * dt, -6, 13.5);
+      let nextZ = THREE.MathUtils.clamp(this.alexPos.z + mz * moveSpeed * dt, -6, 13.5);
+      // Hard progression boundaries: visual gates and collision rules stay in sync.
+      let boundedX = nextX;
+      if (!this.unlockedLevels.has(2) && boundedX > -9.62) boundedX = -9.62;
+      if (!this.unlockedLevels.has(3) && boundedX > 8.48) boundedX = 8.48;
 
       // Keep river impassable except via wooden arch bridge
       const inRiverX = nextX > -11.4 && nextX < -7.0;
       const onBridgeZ = nextZ > 3.5 && nextZ < 6.9;
-      if (!(inRiverX && !onBridgeZ) && !this.isBlockedAt(nextX, nextZ)) {
-        this.alexPos.x = nextX;
+      if (!(inRiverX && !onBridgeZ) && !this.isBlockedAt(boundedX, nextZ)) {
+        this.alexPos.x = boundedX;
         this.alexPos.z = nextZ;
       } else {
         // Axis-separated fallback keeps movement responsive along walls and props.
-        if (!(nextX > -11.4 && nextX < -7.0 && !onBridgeZ) && !this.isBlockedAt(nextX, this.alexPos.z)) {
-          this.alexPos.x = nextX;
+        if (!(boundedX > -11.4 && boundedX < -7.0 && !onBridgeZ) && !this.isBlockedAt(boundedX, this.alexPos.z)) {
+          this.alexPos.x = boundedX;
         }
         if (!(this.alexPos.x > -11.4 && this.alexPos.x < -7.0 && !onBridgeZ) && !this.isBlockedAt(this.alexPos.x, nextZ)) {
           this.alexPos.z = nextZ;

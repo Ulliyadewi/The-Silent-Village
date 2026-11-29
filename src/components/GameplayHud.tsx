@@ -37,6 +37,20 @@ import { soundEngine } from '../game/sound';
 
 type PauseSubView = 'menu' | 'dictionary' | 'wardrobe' | 'settings';
 
+const NPC_DIALOGUES: Record<string, { greeting: string; phrase: string; meaning: string; topic: string }> = {
+  'Pak Joko': { greeting: 'Sugeng rawuh, Alex. Saya sedang merawat halaman pendopo. Di desa, pekerjaan kecil seperti menyapu dan menata halaman dilakukan bersama.', phrase: 'Aku arep nyapu latar dhisik.', meaning: 'Saya akan menyapu halaman dahulu.', topic: 'Gotong royong menjaga lingkungan' },
+  'Bu Rini': { greeting: 'Halo, Alex. Saya baru selesai menyiapkan sayuran dari kebun untuk dimasak. Hasil kebun biasanya dibagi dengan tetangga.', phrase: 'Aku lagi masak sayur.', meaning: 'Saya sedang memasak sayur.', topic: 'Memasak dan berbagi hasil kebun' },
+  'Mas Darto': { greeting: 'Pagi, Alex. Saya hendak ke sawah untuk memeriksa saluran air. Kalau aliran lancar, tanaman padi bisa tumbuh baik.', phrase: 'Aku arep menyang sawah.', meaning: 'Saya akan pergi ke sawah.', topic: 'Merawat sawah dan saluran air' },
+  'Uni Sari': { greeting: 'Selamat datang di rumah gadang, Alex. Saya sedang menyiapkan benang untuk menenun. Motif songket diwariskan dan dikerjakan dengan teliti.', phrase: 'Ambo sadang manatun.', meaning: 'Saya sedang menenun.', topic: 'Menenun songket' },
+  'Uni Laila': { greeting: 'Hai, Alex. Saya baru pulang dari pasar membawa bahan untuk makan siang keluarga. Di nagari, kabar tetangga sering bertukar saat berbelanja.', phrase: 'Ambo ka pasa.', meaning: 'Saya pergi ke pasar.', topic: 'Belanja kebutuhan keluarga' },
+  'Uda Rafi': { greeting: 'Salamaik datang, Alex. Saya sedang memperbaiki pagar kebun agar tanaman tidak dimakan ternak.', phrase: 'Ambo mancaliak kabun.', meaning: 'Saya sedang melihat kebun.', topic: 'Menjaga kebun dan ternak' },
+  'Bli Made': { greeting: 'Om Swastiastu, Alex. Saya sedang menata perlengkapan untuk kegiatan banjar. Warga saling membantu menyiapkan kebutuhan bersama.', phrase: 'Tiang jagi ka banjar.', meaning: 'Saya akan pergi ke banjar.', topic: 'Kegiatan bersama di banjar' },
+  'Ni Luh': { greeting: 'Halo, Alex. Saya sedang menyiram tanaman kamboja di halaman. Tanaman dirawat agar halaman tetap asri.', phrase: 'Tiang nyiram don.', meaning: 'Saya sedang menyiram tanaman.', topic: 'Merawat tanaman halaman' },
+  'Wayan': { greeting: 'Selamat datang, Alex. Saya baru selesai membantu menyiapkan perlengkapan upacara bersama warga.', phrase: 'Tiang nulung ring banjar.', meaning: 'Saya membantu di banjar.', topic: 'Membantu kegiatan warga' },
+};
+
+
+
 interface GameplayHudProps {
   levelId: number;
   progress: PlayerProgress;
@@ -155,6 +169,7 @@ export function GameplayHud({
 
   const currentSign = taughtSigns[signIdx];
   const currentQuiz = dialogLevel?.quizzes[quizIdx];
+  const npcStory = activeNpcName ? NPC_DIALOGUES[activeNpcName] : undefined;
 
   const handleSelectAnswer = (optIndex: number) => {
     if (!currentQuiz || !dialogLevel || quizFeedback?.ok) return;
@@ -403,9 +418,11 @@ export function GameplayHud({
               <div className="space-y-4">
                 <div className="pixel-box-inner p-3.5 space-y-2">
                   <p className="text-xs md:text-sm text-[#24170f] leading-relaxed font-semibold">
-                    &ldquo;{dialogLevel.npcGreeting}&rdquo;
+                    &ldquo;{npcStory?.greeting || dialogLevel.npcGreeting}&rdquo;
                   </p>
                   <div className="border-t border-[#c9b07e] pt-2 text-xs space-y-1">
+                    <div className="font-bold text-[#8f4a07]">Cerita warga · {npcStory?.topic || 'Kehidupan sehari-hari'}</div>
+                    {npcStory && <><p className="font-bold text-[#24170f]">{npcStory.phrase}</p><p className="text-[#593f2b]">Artinya: “{npcStory.meaning}”</p></>}
                     <div className="font-bold text-[#8f4a07]">Sapaan bahasa daerah</div>
                     {dialogLevel.id === 1 && <><p className="font-bold text-[#24170f]">Jawa: “Sugeng rawuh, piye kabare?”</p><p className="text-[#593f2b]">Artinya: “Selamat datang, apa kabar?”</p></>}
                     {dialogLevel.id === 2 && <><p className="font-bold text-[#24170f]">Minangkabau: “Apo kaba, uda/uni?”</p><p className="text-[#593f2b]">Artinya: “Apa kabar, kakak?”</p></>}

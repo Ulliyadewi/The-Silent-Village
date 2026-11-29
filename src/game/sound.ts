@@ -37,7 +37,7 @@ class SoundEngine {
   private currentRegion: 'jawa' | 'minang' | 'bali' = 'jawa';
   private readonly tracks: Partial<Record<'jawa' | 'minang' | 'bali', string>> = {
     minang: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Sampel_Musik_MInang_Sambutan.ogg',
-    jawa: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/%EA%A6%95%EA%A6%B8%EA%A6%A7%EA%A7%80%EA%A6%AD%EA%A6%8F%EA%A7%80%EA%A6%95%EA%A6%A7%EA%A7%80%EA%A6%AD%EA%A6%8F%EA%A7%80%EA%A6%B1%EA%A6%B8%EA%A7%BC.oga',
+    jawa: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Gundul-Gundul_Pacul.ogg',
     bali: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Don_Dapdape_(Balinese_Folksong).wav',
   };
 
@@ -55,6 +55,7 @@ class SoundEngine {
     this.menuGain?.gain.setTargetAtTime(0.0001,this.ctx?.currentTime ?? 0,0.25); if(this.menuTimer!==null){clearInterval(this.menuTimer);this.menuTimer=null;} this.menuGain=null;
     const audio = new Audio(this.tracks[this.currentRegion]!);
     audio.loop = true; audio.preload = 'auto'; audio.volume = 0;
+    if (this.currentRegion === 'minang') audio.playbackRate = 0.86;
     this.musicAudio = audio; this.isMusicPlaying = true;
     audio.play().then(() => this.fadeAudio(audio, this.musicVol, 1.8)).catch(() => { if(this.musicAudio===audio)this.musicAudio=null; this.isMusicPlaying = false; });
   }
@@ -77,11 +78,13 @@ class SoundEngine {
       return;
     }
     const next = new Audio(nextUrl); next.loop = true; next.preload = 'auto'; next.volume = 0;
+    // Slower tempo and softer level for the calm Nagari ambience.
+    if (region === 'minang') next.playbackRate = 0.86;
     this.outgoingAudio = this.musicAudio;
     this.musicAudio = next;
     next.addEventListener('error', () => { if(this.musicAudio===next){this.musicAudio=this.outgoingAudio;this.outgoingAudio=null;} }, {once:true});
     next.play().then(() => {
-      this.fadeAudio(next, this.musicVol, 2.4);
+      this.fadeAudio(next, this.musicVol * (region === 'minang' ? 0.72 : 1), 2.4);
       if (this.outgoingAudio) this.fadeAudio(this.outgoingAudio, 0, 2.4, () => { this.outgoingAudio?.pause(); this.outgoingAudio = null; });
       this.isMusicPlaying = true;
     }).catch(() => { if(this.musicAudio===next)this.musicAudio = this.outgoingAudio; this.outgoingAudio = null; this.isMusicPlaying=!!this.musicAudio; });

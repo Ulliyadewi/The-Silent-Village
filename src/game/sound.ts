@@ -36,6 +36,7 @@ class SoundEngine {
   private outgoingAudio: HTMLAudioElement | null = null;
   private currentRegion: 'jawa' | 'minang' | 'bali' = 'jawa';
   private readonly tracks: Partial<Record<'jawa' | 'minang' | 'bali', string>> = {
+    minang: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Sampel_Musik_MInang_Sambutan.ogg',
     jawa: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/%EA%A6%95%EA%A6%B8%EA%A6%A7%EA%A7%80%EA%A6%AD%EA%A6%8F%EA%A7%80%EA%A6%95%EA%A6%A7%EA%A7%80%EA%A6%AD%EA%A6%8F%EA%A7%80%EA%A6%B1%EA%A6%B8%EA%A7%BC.oga',
     bali: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Don_Dapdape_(Balinese_Folksong).wav',
   };

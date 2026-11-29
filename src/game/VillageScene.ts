@@ -5,6 +5,7 @@ import {
   applyAlexLoadout,
   buildBaliDistrict,
   buildVillageAlleys,
+  buildRegionalVillagePlan,
   buildCharacterRig,
   buildJawaDistrict,
   buildMinangDistrict,
@@ -100,7 +101,7 @@ export class VillageSceneController {
   private staticColliders: { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number }[] = [];
   private currentMusicRegion: 'jawa' | 'minang' | 'bali' | null = null;
   private unlockedLevels = new Set<number>([1]);
-  private lockedDistrictOverlays: THREE.Mesh[] = [];
+  private lockedDistrictOverlays: THREE.Group[] = [];
   private progressionGates: THREE.Group[] = [];
   private signGestureRemaining = 0;
   private signGestureSeed = 0;
@@ -374,29 +375,19 @@ export class VillageSceneController {
     makeGate(-9.2, 5.2);
     makeGate(9.1, 5.2);
 
-    // A translucent charcoal veil darkens regions that have not been unlocked.
-    const veilMaterial = new THREE.MeshBasicMaterial({
-      color: 0x10131b, transparent: true, opacity: 0.72,
-      depthWrite: false, side: THREE.DoubleSide,
-    });
+    // Each locked region is grouped so the whole night overlay disappears when unlocked.
     for (const centerX of [0.5, 18.5]) {
-      const veil = new THREE.Mesh(new THREE.PlaneGeometry(17.4, 22), veilMaterial.clone());
-      veil.rotation.x = -Math.PI / 2;
-      veil.position.set(centerX, 0.085, 2.1);
-      this.scene.add(veil);
-      this.lockedDistrictOverlays.push(veil);
+      const darkRegion = new THREE.Group();
+      const veilMaterial = new THREE.MeshBasicMaterial({ color: 0x10131b, transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide });
+      const floorVeil = new THREE.Mesh(new THREE.PlaneGeometry(17.4, 22), veilMaterial);
+      floorVeil.rotation.x = -Math.PI / 2; floorVeil.position.set(centerX, 0.085, 2.1); darkRegion.add(floorVeil);
+      const curtainMat = new THREE.MeshBasicMaterial({ color: 0x050812, transparent: true, opacity: 0.52, depthWrite: false, side: THREE.DoubleSide });
       const curtains = [
-        { w: 17.4, h: 10, x: centerX, z: -8.9, ry: 0 },
-        { w: 17.4, h: 10, x: centerX, z: 13.1, ry: 0 },
-        { w: 22, h: 10, x: centerX - 8.7, z: 2.1, ry: Math.PI / 2 },
-        { w: 22, h: 10, x: centerX + 8.7, z: 2.1, ry: Math.PI / 2 },
+        { w: 17.4, h: 12, x: centerX, z: -8.9, ry: 0 }, { w: 17.4, h: 12, x: centerX, z: 13.1, ry: 0 },
+        { w: 22, h: 12, x: centerX - 8.7, z: 2.1, ry: Math.PI / 2 }, { w: 22, h: 12, x: centerX + 8.7, z: 2.1, ry: Math.PI / 2 },
       ];
-      for (const curtain of curtains) {
-        const wall = new THREE.Mesh(new THREE.PlaneGeometry(curtain.w, curtain.h),
-          new THREE.MeshBasicMaterial({ color: 0x050812, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }));
-        wall.position.set(curtain.x, curtain.h / 2, curtain.z); wall.rotation.y = curtain.ry;
-        this.scene.add(wall); this.lockedDistrictOverlays.push(wall);
-      }
+      for (const c of curtains) { const wall = new THREE.Mesh(new THREE.PlaneGeometry(c.w,c.h),curtainMat); wall.position.set(c.x,c.h/2,c.z); wall.rotation.y=c.ry; darkRegion.add(wall); }
+      this.scene.add(darkRegion); this.lockedDistrictOverlays.push(darkRegion);
     }
     this.refreshProgressionGates();
   }

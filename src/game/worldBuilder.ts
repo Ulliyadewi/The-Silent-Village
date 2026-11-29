@@ -900,3 +900,49 @@ export function buildVillageAlleys(region: 'jawa' | 'minang' | 'bali', tex: Vill
   buildHome(-5.5, -0.1, 1, 2); buildHome(5.5, 5.7, -1, 3); buildHome(-5.5, 9.6, 1, 4);
   return village;
 }
+
+export function buildRegionalVillagePlan(region: 'jawa' | 'minang' | 'bali', tex: VillageTextures): THREE.Group {
+  const plan = new THREE.Group();
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x9b927f, roughness: 1 });
+  const earthMat = new THREE.MeshStandardMaterial({ color: region === 'bali' ? 0x78945a : 0x78985b, roughness: 1 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x827e74, roughness: 1 });
+  const woodMat = new THREE.MeshStandardMaterial({ map: tex.teakWood, roughness: 0.9 });
+  const houseMat = new THREE.MeshStandardMaterial({ color: region === 'bali' ? 0xbba98b : region === 'minang' ? 0xc8a77e : 0xd8c7a7, roughness: 0.95 });
+  const roofMat = new THREE.MeshStandardMaterial({ map: region === 'bali' ? tex.baliIjuk : region === 'minang' ? tex.minangRoof : tex.jogloRoof, roughness: 0.9 });
+  const road = (x:number,z:number,w:number,d:number) => { const m=new THREE.Mesh(new THREE.BoxGeometry(w,.06,d),roadMat);m.position.set(x,.035,z);m.receiveShadow=true;plan.add(m); };
+  const plot = (x:number,z:number,w:number,d:number) => { const m=new THREE.Mesh(new THREE.BoxGeometry(w,.07,d),earthMat);m.position.set(x,.015,z);m.receiveShadow=true;plan.add(m); };
+  // Street grid: a north-south spine, cross streets, and short dead-end residential alleys.
+  road(0,0,2.5,44); road(-10,-11,22,2.1); road(10,4,22,2.1); road(-9,16,20,1.8);
+  road(-5,-20,1.5,8); road(7,-5,1.5,11); road(-5,10,1.5,10); road(7,23,1.5,5);
+  // Irrigated gardens / rice paddies / village fields on the outer edge of the housing blocks.
+  for (const [x,z,w,d] of [[-16,-19,8,8],[-16,-5,8,9],[16,17,8,10],[16,-17,8,9]] as number[][]) {
+    plot(x,z,w,d);
+    for(let row=0;row<4;row++){const ridge=new THREE.Mesh(new THREE.BoxGeometry(w-.4,.08,.13),stoneMat);ridge.position.set(x,.09,z-d/2+.9+row*1.9);plan.add(ridge);}
+  }
+  const home=(x:number,z:number,variant:number)=>{
+    const g=new THREE.Group();g.position.set(x,0,z);
+    const w=variant%2?3.6:4.1,d=3.7;
+    const floor=new THREE.Mesh(new THREE.BoxGeometry(w,.12,d),woodMat);floor.position.y=.1;g.add(floor);
+    const back=new THREE.Mesh(new THREE.BoxGeometry(w,2.3,.16),houseMat);back.position.set(0,1.28,-d/2);
+    const left=new THREE.Mesh(new THREE.BoxGeometry(.16,2.3,d),houseMat);left.position.set(-w/2,1.28,0);
+    const right=new THREE.Mesh(new THREE.BoxGeometry(.16,2.3,d),houseMat);right.position.set(w/2,1.28,0);
+    g.add(back,left,right);
+    for(const px of [-w/2+.1,w/2-.1]){const post=new THREE.Mesh(new THREE.BoxGeometry(.18,2.45,.18),woodMat);post.position.set(px,1.25,d/2-.08);g.add(post);}
+    const roof=new THREE.Mesh(new THREE.ConeGeometry(w*.78,1.25,4),roofMat);roof.rotation.y=Math.PI/4;roof.position.y=3.05;g.add(roof);
+    const table=new THREE.Mesh(new THREE.BoxGeometry(.8,.12,.55),woodMat);table.position.set(.35,.68,-.55);
+    const bench=new THREE.Mesh(new THREE.BoxGeometry(.8,.16,.25),woodMat);bench.position.set(-.5,.42,-.65);g.add(table,bench);
+    plan.add(g);
+  };
+  // Four residential clusters, each facing an alley rather than forming a single row.
+  [[-6,-16],[6,-16],[-6,-7],[6,-7],[-6,1],[6,1],[-6,12],[6,12],[-6,21],[6,21]].forEach(([x,z],i)=>home(x,z,i));
+  // A community pavilion / market canopy at the intersection.
+  const pavilion=new THREE.Group();pavilion.position.set(0,0,7);
+  const deck=new THREE.Mesh(new THREE.BoxGeometry(6,.18,4),woodMat);deck.position.y=.15;pavilion.add(deck);
+  for(const x of [-2.7,2.7])for(const z of [-1.7,1.7]){const col=new THREE.Mesh(new THREE.CylinderGeometry(.12,.14,2.6,8),woodMat);col.position.set(x,1.45,z);pavilion.add(col);}
+  const canopy=new THREE.Mesh(new THREE.ConeGeometry(4.3,1.2,4),roofMat);canopy.rotation.y=Math.PI/4;canopy.position.y=3.1;pavilion.add(canopy);plan.add(pavilion);
+  // Well / water point, benches and planter beds.
+  const well=new THREE.Mesh(new THREE.CylinderGeometry(.8,.9,.65,12),stoneMat);well.position.set(11,.35,-9);plan.add(well);
+  const water=new THREE.Mesh(new THREE.CircleGeometry(.62,16),new THREE.MeshStandardMaterial({color:0x4b9cb0,roughness:.25}));water.rotation.x=-Math.PI/2;water.position.set(11,.69,-9);plan.add(water);
+  for(const [x,z] of [[-12,5],[12,10],[-12,22]] as number[][]){const bench=new THREE.Mesh(new THREE.BoxGeometry(1.5,.18,.38),woodMat);bench.position.set(x,.42,z);plan.add(bench);}
+  return plan;
+}

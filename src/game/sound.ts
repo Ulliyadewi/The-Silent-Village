@@ -30,50 +30,53 @@ class SoundEngine {
   }
 
   private musicAudio: HTMLAudioElement | null = null;
+  private outgoingAudio: HTMLAudioElement | null = null;
+  private currentRegion: 'jawa' | 'minang' | 'bali' = 'jawa';
+  private readonly tracks: Partial<Record<'jawa' | 'minang' | 'bali', string>> = {
+    jawa: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/%EA%A6%95%EA%A6%B8%EA%A6%A7%EA%A7%80%EA%A6%AD%EA%A6%8F%EA%A7%80%EA%A6%95%EA%A6%A7%EA%A7%80%EA%A6%AD%EA%A6%8F%EA%A7%80%EA%A6%B1%EA%A6%B8%EA%A7%BC.oga',
+    bali: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Bali_-_Janger.wav',
+  };
 
   public startAmbientMusic() {
-    if (this.isMusicPlaying) return;
-    const vocalTracks: Partial<Record<'jawa' | 'minang' | 'bali', string>> = {
-      jawa: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Jawa_Tengah_-_Cublak-Cublak_Suweng.wav',
-      bali: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Bali_-_Janger.wav',
-    };
-    const source = vocalTracks[this.currentRegion];
-    this.isMusicPlaying = true;
-    if (!source) return; // No mismatched instrumental substitute for Minangkabau.
-    this.musicAudio = new Audio(source);
-    this.musicAudio.loop = true;
-    this.musicAudio.preload = 'none';
-    this.musicAudio.volume = this.musicVol;
-    this.musicAudio.play().catch(() => { this.isMusicPlaying = false; });
+    if (this.isMusicPlaying || !this.tracks[this.currentRegion]) return;
+    const audio = new Audio(this.tracks[this.currentRegion]!);
+    audio.loop = true; audio.preload = 'auto'; audio.volume = 0;
+    this.musicAudio = audio; this.isMusicPlaying = true;
+    audio.play().then(() => this.fadeAudio(audio, this.musicVol, 1.8)).catch(() => { this.isMusicPlaying = false; });
   }
 
-  private currentRegion: 'jawa' | 'minang' | 'bali' = 'jawa';
+  private fadeAudio(audio: HTMLAudioElement, target: number, seconds: number, onDone?: () => void) {
+    const start = audio.volume; const steps = 24; let step = 0;
+    const timer = window.setInterval(() => {
+      step++; audio.volume = Math.max(0, Math.min(1, start + (target - start) * step / steps));
+      if (step >= steps) { window.clearInterval(timer); if (onDone) onDone(); }
+    }, seconds * 1000 / steps);
+  }
 
   public setRegionalMusic(region: 'jawa' | 'minang' | 'bali') {
     if (this.currentRegion === region) return;
     this.currentRegion = region;
-    if (this.isMusicPlaying) {
-      if (this.musicAudio) { this.musicAudio.pause(); this.musicAudio.src = ''; this.musicAudio = null; }
-      if (this.musicTimer !== null) clearTimeout(this.musicTimer);
-      this.musicTimer = null;
-      this.musicStep = 0;
-      this.isMusicPlaying = false;
-      this.startAmbientMusic();
+    const nextUrl = this.tracks[region];
+    if (!nextUrl) {
+      if (this.musicAudio) this.fadeAudio(this.musicAudio, 0, 1.8, () => { this.musicAudio?.pause(); this.musicAudio = null; this.isMusicPlaying = false; });
+      return;
     }
+    const next = new Audio(nextUrl); next.loop = true; next.preload = 'auto'; next.volume = 0;
+    this.outgoingAudio = this.musicAudio;
+    this.musicAudio = next;
+    next.play().then(() => {
+      this.fadeAudio(next, this.musicVol, 2.4);
+      if (this.outgoingAudio) this.fadeAudio(this.outgoingAudio, 0, 2.4, () => { this.outgoingAudio?.pause(); this.outgoingAudio = null; });
+      this.isMusicPlaying = true;
+    }).catch(() => { this.musicAudio = this.outgoingAudio; this.outgoingAudio = null; });
   }
 
-  public unlockAudio() {
-    this.ensureContext();
-    this.startAmbientMusic();
-  }
-
+  public unlockAudio() { this.ensureContext(); this.startAmbientMusic(); }
   public stopAmbientMusic() {
     this.isMusicPlaying = false;
-    if (this.musicAudio) { this.musicAudio.pause(); this.musicAudio.src = ''; this.musicAudio = null; }
-    if (this.musicTimer !== null) {
-      clearTimeout(this.musicTimer);
-      this.musicTimer = null;
-    }
+    this.musicAudio?.pause(); this.musicAudio = null;
+    this.outgoingAudio?.pause(); this.outgoingAudio = null;
+    if (this.musicTimer !== null) { clearTimeout(this.musicTimer); this.musicTimer = null; }
   }
 
   private playTone(

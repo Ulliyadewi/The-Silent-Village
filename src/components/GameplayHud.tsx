@@ -51,6 +51,10 @@ const NPC_DIALOGUES: Record<string, { greeting: string; phrase: string; meaning:
 
 
 
+
+type NpcLesson = { signId: string; local: string; indonesia: string };
+const NPC_LESSONS: Record<string, NpcLesson[]> = {"Pak Joko":[["rumah","Aku lagi nang omah.","Saya sedang berada di rumah."],["makan","Aku mangan bareng kulawarga.","Saya makan bersama keluarga."],["jalan","Aku mlaku menyang sawah.","Saya berjalan menuju sawah."],["belajar","Aku sinau maca buku.","Saya belajar membaca buku."],["terima-kasih","Matur nuwun wis mbantu.","Terima kasih sudah membantu."]],"Bu Rini":[["makan","Dina iki aku masak sayur lodeh.","Hari ini saya memasak sayur lodeh."],["minum","Aku ngombe wedang jahe.","Saya minum wedang jahe."],["ibu","Ibu lagi nyiapake panganan.","Ibu sedang menyiapkan makanan."],["rumah","Omahku cedhak kebon.","Rumah saya dekat kebun."],["sama-sama","Padha-padha, ayo padha mangan.","Sama-sama, mari kita makan."]],"Mas Darto":[["jalan","Aku mlaku menyang sawah.","Saya berjalan menuju sawah."],["kiri","Belok kiwa ing prapatan.","Belok kiri di perempatan."],["kanan","Omahku ana ing sisih tengen.","Rumah saya berada di sebelah kanan."],["tolong","Tulung bukak lawang irigasi.","Tolong buka pintu irigasi."],["belajar","Aku sinau nandur pari.","Saya belajar menanam padi."]],"Uni Sari":[["kain","Ambo sadang manenun kain.","Saya sedang menenun kain."],["rumah","Rumah gadang ko rumah kami.","Rumah gadang ini rumah kami."],["makan","Ambo makan jo keluarga.","Saya makan bersama keluarga."],["belajar","Ambo baraja manjaik.","Saya belajar menjahit."],["terima-kasih","Tarimo kasih lah datang.","Terima kasih sudah datang."]],"Uni Laila":[["ibu","Amak sadang di dapua.","Ibu sedang berada di dapur."],["jalan","Ambo pai ka pasa.","Saya pergi ke pasar."],["makan","Kito makan basamo.","Kita makan bersama."],["rumah","Rumah ambo dakek surau.","Rumah saya dekat surau."],["tolong","Tolong ambiak lado di laman.","Tolong ambil cabai di halaman."]],"Uda Rafi":[["belajar","Ambo baraja di surau.","Saya belajar di surau."],["jalan","Ambo pai ka sawah.","Saya pergi ke sawah."],["air","Aia di sumua masih janiah.","Air di sumur masih jernih."],["keluarga","Keluarga kami tingga di kampuang.","Keluarga kami tinggal di kampung."],["terima-kasih","Tarimo kasih banyak, kawan.","Terima kasih banyak, teman."]],"Bli Made":[["terima-kasih","Suksma sampun rauh.","Terima kasih sudah datang."],["rumah","Puniki umah tiange.","Ini rumah saya."],["jalan","Tiang jagi ka banjar.","Saya akan pergi ke banjar."],["makan","Tiang jagi ngajeng.","Saya akan makan."],["belajar","Tiang malajah basa Bali.","Saya belajar bahasa Bali."]],"Ni Luh":[["buku","Tiang maca buku ring bale.","Saya membaca buku di bale."],["minum","Tiang nginem yeh.","Saya minum air."],["ibu"," meme rauh saking pasar.","Ibu datang dari pasar."],["rumah","Umah tiange asri.","Rumah saya asri."],["terima-kasih","Suksma sampun nulung.","Terima kasih sudah membantu."]],"Wayan":[["makan","Tiang ngajeng ring umah.","Saya makan di rumah."],["jalan","Tiang melali ring desa.","Saya berjalan-jalan di desa."],["keluarga","Kulawarga tiange ring umah.","Keluarga saya ada di rumah."],["belajar","Tiang malajah nari Bali.","Saya belajar menari Bali."],["tolong","Tulung bukak pintu puniki.","Tolong buka pintu ini."]]};
+
 interface GameplayHudProps {
   levelId: number;
   progress: PlayerProgress;
@@ -161,14 +165,18 @@ export function GameplayHud({
     return () => window.removeEventListener('keydown', onKey);
   }, [activeDialogueLevelId, paused, pauseSubView, onCloseDialogue, onPauseModeChange]);
 
-  const taughtSigns = dialogLevel
+  const npcLessons = activeNpcName ? NPC_LESSONS[activeNpcName] || [] : [];
+  const taughtSigns = npcLessons.length
+    ? npcLessons.map((lesson) => BISINDO_ENTRIES.find((entry) => entry.id === lesson.signId)).filter((e): e is NonNullable<typeof e> => Boolean(e))
+    : dialogLevel
     ? dialogLevel.taughtSignIds
         .map((id) => BISINDO_ENTRIES.find((e) => e.id === id))
         .filter((e): e is NonNullable<typeof e> => Boolean(e))
     : [];
 
   const npcStory = activeNpcName ? NPC_DIALOGUES[activeNpcName] : undefined;
-  const currentSign = (npcStory?.signId ? BISINDO_ENTRIES.find((entry) => entry.id === npcStory.signId) : null) || taughtSigns[signIdx];
+  const currentSign = taughtSigns[signIdx];
+  const currentNpcLesson = npcLessons[signIdx];
   const currentQuiz = dialogLevel?.quizzes[quizIdx];
 
   const handleSelectAnswer = (optIndex: number) => {
@@ -439,6 +447,7 @@ export function GameplayHud({
                 </div>
 
                 <BisindoSignViewer entry={currentSign} compact />
+                {currentNpcLesson && <div className="rounded border border-[#c9b07e] bg-[#fff5df] p-3 text-xs space-y-2"><p><strong>Bahasa daerah:</strong> “{currentNpcLesson.local}”</p><p><strong>Bahasa Indonesia:</strong> “{currentNpcLesson.indonesia}”</p></div>}
                 <p className="text-[10px] text-[#795b42]">Animasi 3D prototipe kosakata. Gerakan perlu divalidasi bersama penutur Tuli/Juru Bahasa Isyarat sebelum dinyatakan sebagai materi BISINDO yang tervalidasi.</p>
 
                 <div className="text-xs text-[#4a3323] font-medium">
@@ -480,7 +489,7 @@ export function GameplayHud({
                       }}
                       className="pixel-btn-primary px-5 py-2.5 text-xs font-bold cursor-pointer"
                     >
-                      Lanjut ke Kuis BISINDO (+100 XP)
+                      Selesai mempelajari 5 gerakan
                     </button>
                   )}
                 </div>

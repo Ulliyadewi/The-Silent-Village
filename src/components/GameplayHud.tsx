@@ -43,6 +43,7 @@ interface GameplayHudProps {
   recentGains: XpGainEvent[];
   proximity: ProximityTarget | null;
   activeDialogueLevelId: number | null;
+  activeNpcName: string | null;
   previewLoadout: EquippedLoadout;
   onCloseDialogue: () => void;
   onTriggerInteract: () => void;
@@ -69,6 +70,7 @@ export function GameplayHud({
   recentGains,
   proximity,
   activeDialogueLevelId,
+  activeNpcName,
   previewLoadout,
   onCloseDialogue,
   onTriggerInteract,
@@ -375,7 +377,7 @@ export function GameplayHud({
             <div className="flex items-start justify-between gap-3 pb-3 border-b-2 border-[#c9b07e]">
               <div>
                 <div className="text-xs font-bold text-[#8f4a07]">
-                  {dialogLevel.npcName} · {dialogLevel.npcRole}
+                  {activeNpcName || dialogLevel.npcName} · {dialogLevel.npcRole}
                 </div>
                 <h2 className="font-display text-sm md:text-base text-[#24170f] mt-1">
                   {dialogStep === 'learn'
@@ -399,9 +401,18 @@ export function GameplayHud({
 
             {dialogStep === 'learn' && currentSign && (
               <div className="space-y-4">
-                <p className="text-xs md:text-sm text-[#24170f] pixel-box-inner p-3.5 leading-relaxed font-semibold">
-                  &ldquo;{dialogLevel.npcGreeting}&rdquo;
-                </p>
+                <div className="pixel-box-inner p-3.5 space-y-2">
+                  <p className="text-xs md:text-sm text-[#24170f] leading-relaxed font-semibold">
+                    &ldquo;{dialogLevel.npcGreeting}&rdquo;
+                  </p>
+                  <div className="border-t border-[#c9b07e] pt-2 text-xs space-y-1">
+                    <div className="font-bold text-[#8f4a07]">Sapaan bahasa daerah</div>
+                    {dialogLevel.id === 1 && <><p className="font-bold text-[#24170f]">Jawa: “Sugeng rawuh, piye kabare?”</p><p className="text-[#593f2b]">Artinya: “Selamat datang, apa kabar?”</p></>}
+                    {dialogLevel.id === 2 && <><p className="font-bold text-[#24170f]">Minangkabau: “Apo kaba, uda/uni?”</p><p className="text-[#593f2b]">Artinya: “Apa kabar, kakak?”</p></>}
+                    {dialogLevel.id === 3 && <><p className="font-bold text-[#24170f]">Bali: “Om Swastiastu. Kenken kabare?”</p><p className="text-[#593f2b]">Artinya: “Salam sejahtera. Apa kabar?”</p></>}
+                    <p className="text-[10px] text-[#795b42]">Alex menjawab menggunakan BISINDO. Bahasa daerah ditampilkan sebagai kosakata lisan dan teks, bukan sebagai bahasa isyarat tersendiri.</p>
+                  </div>
+                </div>
 
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-[#8f4a07]">

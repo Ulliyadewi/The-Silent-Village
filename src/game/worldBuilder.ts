@@ -943,8 +943,9 @@ export function buildVillageAlleys(region: 'jawa' | 'minang' | 'bali', tex: Vill
     const homes:[number,number,number][]=[[-14,-15,0],[-14,-2,1],[-14,15,2]];
     homes.forEach(([x,z,i])=>building(i%2?'Rumah Warga':'Omah Kampung',x,z,3.7,3.5,'home'));
     building('Warung Desa',-14,7,4.2,3.5,'warung');
-    building('Puskesmas Desa',14,-8,4.6,3.8,'clinic');
-    building('Perpustakaan Desa',14,7,4.6,3.8,'library');
+    // Keep the east-west connector to Nagari Minangkabau clear; move public buildings deeper into the village.
+    building('Puskesmas Desa',14,-22,4.6,3.8,'clinic');
+    building('Perpustakaan Desa',14,-12,4.6,3.8,'library');
     building('Sanggar Budaya',-14,20,5.0,3.8,'studio');
 
     // Rice paddies and vegetable gardens on the village edge, with irrigation ridges and scarecrow.

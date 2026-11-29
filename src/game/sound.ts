@@ -6,6 +6,9 @@ class SoundEngine {
   private musicVol = 0.45;
   private sfxVol = 0.7;
   private isMusicPlaying = false;
+  private menuOscillators: OscillatorNode[] = [];
+  private menuGain: GainNode | null = null;
+  private menuTimer: number | null = null;
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -37,8 +40,18 @@ class SoundEngine {
     bali: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Don_Dapdape_(Balinese_Folksong).wav',
   };
 
+  public startMenuMusic() {
+    this.stopAmbientMusic();
+    const ctx=this.ensureContext(); if(!ctx) return;
+    const gain=ctx.createGain(); gain.gain.value=0.0001; gain.connect(ctx.destination); gain.gain.linearRampToValueAtTime(this.musicVol*0.16,ctx.currentTime+1.2); this.menuGain=gain;
+    const notes=[261.63,329.63,392,329.63,293.66,349.23,440,349.23]; let idx=0;
+    const play=()=>{ if(!this.menuGain||!this.ctx)return; const osc=this.ctx.createOscillator();const g=this.ctx.createGain();osc.type='sine';osc.frequency.value=notes[idx++%notes.length];g.gain.setValueAtTime(0.0001,this.ctx.currentTime);g.gain.linearRampToValueAtTime(0.16,this.ctx.currentTime+0.08);g.gain.exponentialRampToValueAtTime(0.0001,this.ctx.currentTime+1.1);osc.connect(g);g.connect(this.menuGain);osc.start();osc.stop(this.ctx.currentTime+1.15);};
+    play(); this.menuTimer=window.setInterval(play,720); this.isMusicPlaying=true;
+  }
+
   public startAmbientMusic() {
-    if (this.isMusicPlaying || !this.tracks[this.currentRegion]) return;
+    if (this.musicAudio || !this.tracks[this.currentRegion]) return;
+    this.menuGain?.gain.setTargetAtTime(0.0001,this.ctx?.currentTime ?? 0,0.25); if(this.menuTimer!==null){clearInterval(this.menuTimer);this.menuTimer=null;} this.menuGain=null;
     const audio = new Audio(this.tracks[this.currentRegion]!);
     audio.loop = true; audio.preload = 'auto'; audio.volume = 0;
     this.musicAudio = audio; this.isMusicPlaying = true;
@@ -54,9 +67,10 @@ class SoundEngine {
   }
 
   public setRegionalMusic(region: 'jawa' | 'minang' | 'bali') {
-    if (this.currentRegion === region) return;
+    if (this.currentRegion === region && this.musicAudio) return;
     this.currentRegion = region;
     const nextUrl = this.tracks[region];
+    if(this.menuTimer!==null){clearInterval(this.menuTimer);this.menuTimer=null;} this.menuGain=null;
     if (!nextUrl) {
       if (this.musicAudio) this.fadeAudio(this.musicAudio, 0, 1.8, () => { this.musicAudio?.pause(); this.musicAudio = null; this.isMusicPlaying = false; });
       return;
@@ -71,9 +85,11 @@ class SoundEngine {
     }).catch(() => { this.musicAudio = this.outgoingAudio; this.outgoingAudio = null; });
   }
 
-  public unlockAudio() { this.ensureContext(); this.startAmbientMusic(); }
+  public unlockAudio() { this.ensureContext(); if(!this.musicAudio) this.startMenuMusic(); }
   public stopAmbientMusic() {
     this.isMusicPlaying = false;
+    if(this.menuTimer!==null){clearInterval(this.menuTimer);this.menuTimer=null;}
+    if(this.menuGain&&this.ctx){this.menuGain.gain.setTargetAtTime(0.0001,this.ctx.currentTime,0.18);this.menuGain=null;}
     this.musicAudio?.pause(); this.musicAudio = null;
     this.outgoingAudio?.pause(); this.outgoingAudio = null;
     if (this.musicTimer !== null) { clearTimeout(this.musicTimer); this.musicTimer = null; }

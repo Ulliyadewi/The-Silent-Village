@@ -54,7 +54,7 @@ export class VillageSceneController {
   private controlScheme: 'wasd' | 'arrows' = 'wasd';
 
   private alexRig!: CharacterRig;
-  private alexPos = new THREE.Vector3(-16, 0, 10);
+  private alexPos = new THREE.Vector3(-31, 0, 10);
   private alexVelY = 0;
   private alexGrounded = true;
   private alexYaw = 0;
@@ -209,7 +209,7 @@ export class VillageSceneController {
       map: this.textures.grass,
       roughness: 0.94,
     });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 120), groundMat);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 140), groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     this.scene.add(ground);
@@ -222,14 +222,14 @@ export class VillageSceneController {
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
     });
-    const mainPath = new THREE.Mesh(new THREE.PlaneGeometry(52, 3.0), pathMat);
+    const mainPath = new THREE.Mesh(new THREE.PlaneGeometry(72, 3.0), pathMat);
     mainPath.rotation.x = -Math.PI / 2;
     mainPath.position.set(0, 0.03, 5.2);
     mainPath.receiveShadow = true;
     this.scene.add(mainPath);
 
     // Branch paths to each district plaza
-    [-18, 0, 18].forEach((px) => {
+    [-34, 0, 34].forEach((px) => {
       const spur = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 5.4), pathMat);
       spur.rotation.x = -Math.PI / 2;
       spur.position.set(px, 0.035, 2.2);
@@ -248,7 +248,7 @@ export class VillageSceneController {
     });
     const river = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 90), waterMat);
     river.rotation.x = -Math.PI / 2;
-    river.position.set(-9.2, 0.04, 0);
+    river.position.set(-17, 0.04, 0);
     river.receiveShadow = true;
     this.scene.add(river);
 
@@ -258,9 +258,9 @@ export class VillageSceneController {
     pond.position.set(23.5, 0.045, 8.8);
     this.scene.add(pond);
 
-    // Wooden Arch Bridge over river at z = 5.2, x = -9.2
+    // Wooden Arch Bridge over river at z = 5.2, x = -17
     const bridgeGroup = new THREE.Group();
-    bridgeGroup.position.set(-9.2, 0, 5.2);
+    bridgeGroup.position.set(-17, 0, 5.2);
     const woodMat = new THREE.MeshStandardMaterial({ map: this.textures.teakWood, roughness: 0.78 });
     for (let i = -3; i <= 3; i++) {
       const plank = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.18, 3.2), woodMat);
@@ -307,6 +307,26 @@ export class VillageSceneController {
       this.scene.add(bank, top);
     });
 
+    // Expanded regional buffer landscaping: groves, field plots and boundary markers keep each village distinct.
+    const fieldMat = new THREE.MeshStandardMaterial({ color: 0x6f985b, roughness: 1 });
+    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x795334, roughness: 0.92 });
+    for (const center of [-34, 0, 34]) {
+      for (const [dx,dz,w,d] of [[-10,-13,7,8],[10,-13,7,8],[-10,15,7,7],[10,15,7,7]] as number[][]) {
+        const field = new THREE.Mesh(new THREE.BoxGeometry(w,0.08,d),fieldMat);
+        field.position.set(center+dx,0.02,dz); field.receiveShadow=true; this.scene.add(field);
+        for(let n=0;n<Math.floor(w/1.2);n++){const crop=new THREE.Mesh(new THREE.ConeGeometry(0.12,0.55,4),new THREE.MeshStandardMaterial({color:0x87a84e}));crop.position.set(center+dx-w/2+0.6+n*1.2,0.32,dz);this.scene.add(crop);}
+      }
+      for(const side of [-1,1]) {
+        for(let n=0;n<8;n++) {
+          const post=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.85,0.16),fenceMat);
+          post.position.set(center+side*13,0.42,-10+n*3.2); post.castShadow=true; this.scene.add(post);
+        }
+      }
+      // Small side lanes and courtyard paving within each region.
+      const laneMat=new THREE.MeshStandardMaterial({color:0xb9ad91,roughness:1});
+      for(const z of [-10,0,10]) { const lane=new THREE.Mesh(new THREE.BoxGeometry(1.35,0.045,8),laneMat);lane.position.set(center+7,0.035,z);this.scene.add(lane); }
+    }
+
     // Distant Volcanic Mountains (Natural Horizon)
     const mtnMat = new THREE.MeshStandardMaterial({ color: 0x324756, roughness: 0.95 });
     const mtnPeakMat = new THREE.MeshStandardMaterial({ color: 0x485f6e, roughness: 0.9 });
@@ -329,25 +349,25 @@ export class VillageSceneController {
 
   private buildDistricts() {
     const jawa = buildJawaDistrict(this.textures);
-    jawa.position.set(-18.5, 0, -2.5);
+    jawa.position.set(-34, 0, -2.5);
     this.scene.add(jawa);
     this.registerStaticColliders(jawa);
 
     const minang = buildMinangDistrict(this.textures);
-    minang.position.set(0.5, 0, -2.5);
+    minang.position.set(0, 0, -2.5);
     this.scene.add(minang);
     this.registerStaticColliders(minang);
 
     const bali = buildBaliDistrict(this.textures);
-    bali.position.set(18.5, 0, -2.5);
+    bali.position.set(34, 0, -2.5);
     this.scene.add(bali);
     this.registerStaticColliders(bali);
     const jawaHomes = buildVillageAlleys('jawa', this.textures);
-    jawaHomes.position.set(-18.5, 0, -2.5); this.scene.add(jawaHomes); this.registerStaticColliders(jawaHomes);
+    jawaHomes.position.set(-34, 0, -2.5); this.scene.add(jawaHomes); this.registerStaticColliders(jawaHomes);
     const minangHomes = buildVillageAlleys('minang', this.textures);
-    minangHomes.position.set(0.5, 0, -2.5); this.scene.add(minangHomes); this.registerStaticColliders(minangHomes);
+    minangHomes.position.set(0, 0, -2.5); this.scene.add(minangHomes); this.registerStaticColliders(minangHomes);
     const baliHomes = buildVillageAlleys('bali', this.textures);
-    baliHomes.position.set(18.5, 0, -2.5); this.scene.add(baliHomes); this.registerStaticColliders(baliHomes);
+    baliHomes.position.set(34, 0, -2.5); this.scene.add(baliHomes); this.registerStaticColliders(baliHomes);
 
     // Visible wooden gates mark the two progression boundaries.
     const gateWood = new THREE.MeshStandardMaterial({ color: 0x684329, roughness: 0.88 });
@@ -376,21 +396,15 @@ export class VillageSceneController {
       this.scene.add(gate);
       this.progressionGates.push(gate);
     };
-    makeGate(-9.2, 5.2);
-    makeGate(9.1, 5.2);
+    makeGate(-17, 5.2);
+    makeGate(17, 5.2);
 
     // Each locked region is grouped so the whole night overlay disappears when unlocked.
-    for (const centerX of [0.5, 18.5]) {
+    for (const centerX of [0, 34]) {
       const darkRegion = new THREE.Group();
       const veilMaterial = new THREE.MeshBasicMaterial({ color: 0x10131b, transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide });
-      const floorVeil = new THREE.Mesh(new THREE.PlaneGeometry(17.4, 22), veilMaterial);
-      floorVeil.rotation.x = -Math.PI / 2; floorVeil.position.set(centerX, 0.085, 2.1); darkRegion.add(floorVeil);
-      const curtainMat = new THREE.MeshBasicMaterial({ color: 0x050812, transparent: true, opacity: 0.52, depthWrite: false, side: THREE.DoubleSide });
-      const curtains = [
-        { w: 17.4, h: 12, x: centerX, z: -8.9, ry: 0 }, { w: 17.4, h: 12, x: centerX, z: 13.1, ry: 0 },
-        { w: 22, h: 12, x: centerX - 8.7, z: 2.1, ry: Math.PI / 2 }, { w: 22, h: 12, x: centerX + 8.7, z: 2.1, ry: Math.PI / 2 },
-      ];
-      for (const c of curtains) { const wall = new THREE.Mesh(new THREE.PlaneGeometry(c.w,c.h),curtainMat); wall.position.set(c.x,c.h/2,c.z); wall.rotation.y=c.ry; darkRegion.add(wall); }
+      const floorVeil = new THREE.Mesh(new THREE.PlaneGeometry(24, 30), veilMaterial);
+      floorVeil.rotation.x = -Math.PI / 2; floorVeil.position.set(centerX, 0.085, 3); darkRegion.add(floorVeil);
       this.scene.add(darkRegion); this.lockedDistrictOverlays.push(darkRegion);
     }
     this.refreshProgressionGates();
@@ -420,7 +434,7 @@ export class VillageSceneController {
       accessory: 'acc-keris-pusaka',
       fullSet: null,
     });
-    const jokoHome = new THREE.Vector3(-18.5, 0, 2.2);
+    const jokoHome = new THREE.Vector3(-34, 0, 2.2);
     joko.root.position.copy(jokoHome);
     this.scene.add(joko.root);
     this.npcs.push({ levelId: 1, name: 'Pak Joko', rig: joko, home: jokoHome, phase: 0.2, activity: 'walk', wanderRadius: 1.15, interactive: true, gender: 'male' });
@@ -433,7 +447,7 @@ export class VillageSceneController {
       accessory: 'acc-selendang-songket',
       fullSet: 'set-penghulu-minang',
     });
-    const sariHome = new THREE.Vector3(0.5, 0, 1.5);
+    const sariHome = new THREE.Vector3(0, 0, 1.5);
     sari.root.position.copy(sariHome);
     this.scene.add(sari.root);
     this.npcs.push({ levelId: 2, name: 'Uni Sari', rig: sari, home: sariHome, phase: 2.1, activity: 'walk', wanderRadius: 1.15, interactive: true, gender: 'female' });
@@ -446,7 +460,7 @@ export class VillageSceneController {
       accessory: 'acc-kalung-bunga-bali',
       fullSet: 'set-payas-bali',
     });
-    const madeHome = new THREE.Vector3(17.8, 0, 2.5);
+    const madeHome = new THREE.Vector3(34, 0, 2.5);
     made.root.position.copy(madeHome);
     this.scene.add(made.root);
     this.npcs.push({ levelId: 3, name: 'Bli Made', rig: made, home: madeHome, phase: 4.0, activity: 'walk', wanderRadius: 1.15, interactive: true, gender: 'male' });
@@ -473,11 +487,11 @@ export class VillageSceneController {
     };
 
     // Kampung Jawa
-    addVillager(1, 'Bu Rini', [-24.0, 0, 3.4], 1.4, 'work', {
+    addVillager(1, 'Bu Rini', [-39.5, 0, 3.4], 1.4, 'work', {
       top: 'top-beskap', bottom: 'bot-kain-batik', headgear: 'head-blangkon',
       accessory: null, fullSet: null,
     }, 0xd9a679, 0x34251e, 0, 'female');
-    addVillager(1, 'Mas Darto', [-12.8, 0, -0.8], 3.2, 'walk', {
+    addVillager(1, 'Mas Darto', [-28.3, 0, -0.8], 3.2, 'walk', {
       top: 'top-surjan', bottom: 'bot-kain-batik', headgear: 'head-blangkon',
       accessory: null, fullSet: null,
     }, 0xc99068, 0x211b18, 0.95);
@@ -493,11 +507,11 @@ export class VillageSceneController {
     }, 0xc9916b, 0x241b18, 0.9);
 
     // Desa Adat Bali
-    addVillager(3, 'Ni Luh', [12.5, 0, 3.7], 0.8, 'work', {
+    addVillager(3, 'Ni Luh', [28, 0, 3.7], 0.8, 'work', {
       top: 'top-kaos-petualang', bottom: 'bot-celana-kain', headgear: 'head-udeng',
       accessory: 'acc-kalung-bunga-bali', fullSet: null,
     }, 0xe0ad83, 0x2a201a, 0, 'female');
-    addVillager(3, 'Wayan', [24.8, 0, -0.5], 4.4, 'walk', {
+    addVillager(3, 'Wayan', [40.3, 0, -0.5], 4.4, 'walk', {
       top: 'top-surjan', bottom: 'bot-celana-kain', headgear: 'head-udeng',
       accessory: null, fullSet: null,
     }, 0xc88f69, 0x211a17, 0.9);
@@ -530,14 +544,15 @@ export class VillageSceneController {
         ring.rotation.x = Math.PI / 2;
         ring.position.y = 0.72;
         g.add(ped, relic, ring);
-        g.position.set(col.pos[0], col.pos[1], col.pos[2]);
+        const regionOffset = lvl.id === 1 ? -15.5 : lvl.id === 3 ? 15.5 : 0;
+        g.position.set(col.pos[0] + regionOffset, col.pos[1], col.pos[2]);
         this.scene.add(g);
         this.collectibles.push({
           id: col.id,
           levelId: lvl.id,
           name: col.name,
           mesh: g,
-          basePos: new THREE.Vector3(col.pos[0], col.pos[1], col.pos[2]),
+          basePos: new THREE.Vector3(col.pos[0] + (lvl.id === 1 ? -15.5 : lvl.id === 3 ? 15.5 : 0), col.pos[1], col.pos[2]),
           collected: false,
         });
       });
@@ -687,11 +702,17 @@ export class VillageSceneController {
 
   public setMode(mode: SceneMode, levelId?: number) {
     this.mode = mode;
+    if (mode === 'panorama' || mode === 'preview') soundEngine.startMenuMusic();
+    if (mode === 'gameplay') {
+      const musicRegion = levelId === 1 ? 'jawa' : levelId === 2 ? 'minang' : 'bali';
+      this.currentMusicRegion = musicRegion;
+      soundEngine.setRegionalMusic(musicRegion);
+    }
     if (levelId !== undefined) {
       this.activeLevelId = levelId;
       const lvl = LEVELS.find((l) => l.id === levelId);
       if (lvl && mode === 'gameplay') {
-        this.alexPos.set(lvl.spawnPos[0], lvl.spawnPos[1], lvl.spawnPos[2]);
+        this.alexPos.set(lvl.spawnPos[0] - (levelId === 1 ? 15.5 : levelId === 3 ? -15.5 : 0), lvl.spawnPos[1], lvl.spawnPos[2]);
         this.alexVelY = 0;
         this.alexGrounded = true;
         this.alexYaw = Math.PI;
@@ -763,8 +784,8 @@ export class VillageSceneController {
 
   public groundHeightAt(x: number, z: number): number {
     // Bridge arch height when crossing river around x = -9.2, z in [3.4, 7.0]
-    if (x > -12.1 && x < -6.3 && z > 3.2 && z < 7.2) {
-      const norm = (x - -9.2) / 2.9;
+    if (x > -19.9 && x < -14.1 && z > 3.2 && z < 7.2) {
+      const norm = (x - -17) / 2.9;
       return Math.max(0, Math.cos(norm * (Math.PI / 2)) * 0.65);
     }
     return 0;
@@ -1070,26 +1091,30 @@ export class VillageSceneController {
     if (mag > 0.05) {
       mx /= Math.max(1, mag);
       mz /= Math.max(1, mag);
+      const inputX = mx;
+      const inputZ = mz;
+      mx = inputX * Math.cos(this.cameraOrbitYaw) + inputZ * Math.sin(this.cameraOrbitYaw);
+      mz = -inputX * Math.sin(this.cameraOrbitYaw) + inputZ * Math.cos(this.cameraOrbitYaw);
       const moveSpeed = 6.2;
-      const nextX = THREE.MathUtils.clamp(this.alexPos.x + mx * moveSpeed * dt, -26, 26);
+      const nextX = THREE.MathUtils.clamp(this.alexPos.x + mx * moveSpeed * dt, -48, 48);
       let nextZ = THREE.MathUtils.clamp(this.alexPos.z + mz * moveSpeed * dt, -6, 13.5);
       // Hard progression boundaries: visual gates and collision rules stay in sync.
       let boundedX = nextX;
-      if (!this.unlockedLevels.has(2) && boundedX > -9.62) boundedX = -9.62;
-      if (!this.unlockedLevels.has(3) && boundedX > 8.48) boundedX = 8.48;
+      if (!this.unlockedLevels.has(2) && boundedX > -17.62) boundedX = -17.62;
+      if (!this.unlockedLevels.has(3) && boundedX > 16.48) boundedX = 16.48;
 
       // Keep river impassable except via wooden arch bridge
-      const inRiverX = nextX > -11.4 && nextX < -7.0;
+      const inRiverX = nextX > -19.2 && nextX < -14.8;
       const onBridgeZ = nextZ > 3.5 && nextZ < 6.9;
       if (!(inRiverX && !onBridgeZ) && !this.isBlockedAt(boundedX, nextZ)) {
         this.alexPos.x = boundedX;
         this.alexPos.z = nextZ;
       } else {
         // Axis-separated fallback keeps movement responsive along walls and props.
-        if (!(boundedX > -11.4 && boundedX < -7.0 && !onBridgeZ) && !this.isBlockedAt(boundedX, this.alexPos.z)) {
+        if (!(boundedX > -19.2 && boundedX < -14.8 && !onBridgeZ) && !this.isBlockedAt(boundedX, this.alexPos.z)) {
           this.alexPos.x = boundedX;
         }
-        if (!(this.alexPos.x > -11.4 && this.alexPos.x < -7.0 && !onBridgeZ) && !this.isBlockedAt(this.alexPos.x, nextZ)) {
+        if (!(this.alexPos.x > -19.2 && this.alexPos.x < -14.8 && !onBridgeZ) && !this.isBlockedAt(this.alexPos.x, nextZ)) {
           this.alexPos.z = nextZ;
         }
       }
@@ -1100,7 +1125,7 @@ export class VillageSceneController {
       this.alexYaw += diff * Math.min(1, dt * 12);
     }
 
-    const region = this.alexPos.x < -9 ? 'jawa' : this.alexPos.x > 9 ? 'bali' : 'minang';
+    const region = this.alexPos.x < -17 ? 'jawa' : this.alexPos.x > 17 ? 'bali' : 'minang';
     if (region !== this.currentMusicRegion) {
       this.currentMusicRegion = region;
       soundEngine.setRegionalMusic(region);

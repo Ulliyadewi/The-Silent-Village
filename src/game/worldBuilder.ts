@@ -1,0 +1,842 @@
+import * as THREE from 'three';
+import { VillageTextures } from './textures';
+import { EquippedLoadout } from './types';
+import { WARDROBE_ITEMS } from './data';
+
+export interface CharacterRig {
+  root: THREE.Group;
+  bodyPivot: THREE.Group;
+  headGroup: THREE.Group;
+  leftArm: THREE.Group;
+  rightArm: THREE.Group;
+  leftLeg: THREE.Group;
+  rightLeg: THREE.Group;
+  torsoMesh: THREE.Mesh;
+  leftSleeveMesh: THREE.Mesh;
+  rightSleeveMesh: THREE.Mesh;
+  hipMesh: THREE.Mesh;
+  leftLegMesh: THREE.Mesh;
+  rightLegMesh: THREE.Mesh;
+  headgearGroup: THREE.Group;
+  accessoryGroup: THREE.Group;
+}
+
+function makeContactShadow(tex: THREE.CanvasTexture, radius = 0.7): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(radius * 2, radius * 2);
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.55,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  m.position.y = 0.02;
+  return m;
+}
+
+export function buildCharacterRig(
+  shadowTex: THREE.CanvasTexture,
+  skinHex = 0xe8b98f,
+  hairHex = 0x221b18,
+  defaultTopHex = 0xe9dcc9,
+  defaultBottomHex = 0x4a3d33,
+): CharacterRig {
+  const root = new THREE.Group();
+  root.add(makeContactShadow(shadowTex, 0.58));
+
+  const bodyPivot = new THREE.Group();
+  root.add(bodyPivot);
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.72 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.85 });
+  const topMat = new THREE.MeshStandardMaterial({ color: defaultTopHex, roughness: 0.7 });
+  const bottomMat = new THREE.MeshStandardMaterial({ color: defaultBottomHex, roughness: 0.82 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x2a1f1a, roughness: 0.9 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x16161c, roughness: 0.4 });
+
+  // Legs (bottom-center grounded at y = 0)
+  const leftLeg = new THREE.Group();
+  leftLeg.position.set(-0.15, 0.52, 0);
+  const leftLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.48, 0.24), bottomMat);
+  leftLegMesh.position.y = -0.24;
+  leftLegMesh.castShadow = true;
+  const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.3), shoeMat);
+  leftShoe.position.set(0, -0.47, 0.03);
+  leftShoe.castShadow = true;
+  leftLeg.add(leftLegMesh, leftShoe);
+
+  const rightLeg = new THREE.Group();
+  rightLeg.position.set(0.15, 0.52, 0);
+  const rightLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.48, 0.24), bottomMat);
+  rightLegMesh.position.y = -0.24;
+  rightLegMesh.castShadow = true;
+  const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.3), shoeMat);
+  rightShoe.position.set(0, -0.47, 0.03);
+  rightShoe.castShadow = true;
+  rightLeg.add(rightLegMesh, rightShoe);
+
+  // Hip/waist band
+  const hipMesh = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.18, 0.32), bottomMat);
+  hipMesh.position.y = 0.58;
+  hipMesh.castShadow = true;
+
+  // Torso
+  const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.58, 0.34), topMat);
+  torsoMesh.position.y = 0.95;
+  torsoMesh.castShadow = true;
+
+  // Arms
+  const leftArm = new THREE.Group();
+  leftArm.position.set(-0.39, 1.18, 0);
+  const leftSleeveMesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.32, 0.22), topMat);
+  leftSleeveMesh.position.y = -0.14;
+  leftSleeveMesh.castShadow = true;
+  const leftHand = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.18), skinMat);
+  leftHand.position.y = -0.38;
+  leftHand.castShadow = true;
+  leftArm.add(leftSleeveMesh, leftHand);
+
+  const rightArm = new THREE.Group();
+  rightArm.position.set(0.39, 1.18, 0);
+  const rightSleeveMesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.32, 0.22), topMat);
+  rightSleeveMesh.position.y = -0.14;
+  rightSleeveMesh.castShadow = true;
+  const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.18), skinMat);
+  rightHand.position.y = -0.38;
+  rightHand.castShadow = true;
+  rightArm.add(rightSleeveMesh, rightHand);
+
+  // Head
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 1.48, 0);
+  const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.44), skinMat);
+  headMesh.castShadow = true;
+  const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.14, 0.47), hairMat);
+  hairTop.position.set(0, 0.2, -0.01);
+  const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.32, 0.12), hairMat);
+  hairBack.position.set(0, 0.05, -0.19);
+  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.04), eyeMat);
+  eyeL.position.set(-0.1, 0.02, 0.22);
+  const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.04), eyeMat);
+  eyeR.position.set(0.1, 0.02, 0.22);
+
+  const headgearGroup = new THREE.Group();
+  headGroup.add(headMesh, hairTop, hairBack, eyeL, eyeR, headgearGroup);
+
+  const accessoryGroup = new THREE.Group();
+  bodyPivot.add(leftLeg, rightLeg, hipMesh, torsoMesh, leftArm, rightArm, headGroup, accessoryGroup);
+
+  return {
+    root,
+    bodyPivot,
+    headGroup,
+    leftArm,
+    rightArm,
+    leftLeg,
+    rightLeg,
+    torsoMesh,
+    leftSleeveMesh,
+    rightSleeveMesh,
+    hipMesh,
+    leftLegMesh,
+    rightLegMesh,
+    headgearGroup,
+    accessoryGroup,
+  };
+}
+
+function clearGroup(group: THREE.Group) {
+  while (group.children.length > 0) {
+    const child = group.children[0];
+    group.remove(child);
+    if (child instanceof THREE.Mesh) {
+      child.geometry.dispose();
+      if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose());
+      else child.material.dispose();
+    }
+  }
+}
+
+export function applyAlexLoadout(rig: CharacterRig, loadout: EquippedLoadout) {
+  const findItem = (id: string | null) =>
+    id ? WARDROBE_ITEMS.find((i) => i.id === id) : undefined;
+
+  const fullSet = findItem(loadout.fullSet);
+  const topItem = fullSet ? undefined : findItem(loadout.top);
+  const botItem = fullSet ? undefined : findItem(loadout.bottom);
+
+  const topColor = fullSet
+    ? fullSet.primaryColor
+    : topItem?.primaryColor || '#e9dcc9';
+  const botColor = fullSet
+    ? fullSet.secondaryColor
+    : botItem?.primaryColor || '#4a3d33';
+
+  (rig.torsoMesh.material as THREE.MeshStandardMaterial).color.set(topColor);
+  (rig.leftSleeveMesh.material as THREE.MeshStandardMaterial).color.set(topColor);
+  (rig.rightSleeveMesh.material as THREE.MeshStandardMaterial).color.set(topColor);
+  (rig.hipMesh.material as THREE.MeshStandardMaterial).color.set(botColor);
+  (rig.leftLegMesh.material as THREE.MeshStandardMaterial).color.set(botColor);
+  (rig.rightLegMesh.material as THREE.MeshStandardMaterial).color.set(botColor);
+
+  // Rebuild Headgear
+  clearGroup(rig.headgearGroup);
+  let activeHeadgear = loadout.headgear;
+  if (fullSet) {
+    if (fullSet.id === 'set-agung-jawa') activeHeadgear = 'head-blangkon';
+    if (fullSet.id === 'set-penghulu-minang') activeHeadgear = 'head-deta';
+    if (fullSet.id === 'set-payas-bali') activeHeadgear = 'head-udeng';
+  }
+
+  if (activeHeadgear === 'head-blangkon') {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x623c22, roughness: 0.78 });
+    const trim = new THREE.MeshStandardMaterial({ color: 0xd9a84e, roughness: 0.45, metalness: 0.35 });
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.49), mat);
+    cap.position.y = 0.24;
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.51, 0.05, 0.5), trim);
+    band.position.y = 0.18;
+    const mondolan = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.14), mat);
+    mondolan.position.set(0, 0.16, -0.27);
+    rig.headgearGroup.add(cap, band, mondolan);
+  } else if (activeHeadgear === 'head-udeng') {
+    const mat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.65 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xe6b450, roughness: 0.35, metalness: 0.4 });
+    const wrap = new THREE.Mesh(new THREE.BoxGeometry(0.51, 0.12, 0.49), mat);
+    wrap.position.y = 0.2;
+    const knot = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 4), mat);
+    knot.position.set(0, 0.33, 0.18);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.03, 0.5), gold);
+    band.position.y = 0.16;
+    rig.headgearGroup.add(wrap, knot, band);
+  } else if (activeHeadgear === 'head-deta') {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x7b1d26, roughness: 0.7 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xe6b450, roughness: 0.3, metalness: 0.6 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.16, 0.5), mat);
+    base.position.y = 0.22;
+    const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 4), mat);
+    hornL.position.set(-0.2, 0.34, 0);
+    hornL.rotation.z = 0.35;
+    const hornR = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 4), mat);
+    hornR.position.set(0.2, 0.34, 0);
+    hornR.rotation.z = -0.35;
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(0.53, 0.04, 0.51), gold);
+    trim.position.y = 0.17;
+    rig.headgearGroup.add(base, hornL, hornR, trim);
+  } else if (activeHeadgear === 'spc-mahkota-cempaka') {
+    const gold = new THREE.MeshStandardMaterial({ color: 0xe6b450, roughness: 0.25, metalness: 0.75 });
+    const flower = new THREE.MeshStandardMaterial({ color: 0xfff3c4, roughness: 0.5 });
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.48), gold);
+    crown.position.y = 0.24;
+    const f1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), flower);
+    f1.position.set(-0.14, 0.34, 0.2);
+    const f2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), flower);
+    f2.position.set(0, 0.36, 0.22);
+    const f3 = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), flower);
+    f3.position.set(0.14, 0.34, 0.2);
+    rig.headgearGroup.add(crown, f1, f2, f3);
+  }
+
+  // Rebuild Accessories
+  clearGroup(rig.accessoryGroup);
+  let activeAcc = loadout.accessory;
+  if (fullSet) {
+    if (fullSet.id === 'set-agung-jawa') activeAcc = 'acc-keris-pusaka';
+    if (fullSet.id === 'set-penghulu-minang') activeAcc = 'acc-selendang-songket';
+    if (fullSet.id === 'set-payas-bali') activeAcc = 'acc-kalung-bunga-bali';
+  }
+
+  // Beskap golden buttons
+  if (loadout.top === 'top-beskap' || fullSet?.id === 'set-agung-jawa') {
+    const gold = new THREE.MeshStandardMaterial({ color: 0xe6b450, roughness: 0.25, metalness: 0.8 });
+    for (let i = 0; i < 3; i++) {
+      const btn = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.04), gold);
+      btn.position.set(0, 1.12 - i * 0.13, 0.18);
+      rig.accessoryGroup.add(btn);
+    }
+  }
+
+  // Surjan stripes
+  if (loadout.top === 'top-surjan' && !fullSet) {
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0x9b7958, roughness: 0.8 });
+    for (let x = -0.18; x <= 0.18; x += 0.12) {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.56, 0.35), stripeMat);
+      st.position.set(x, 0.95, 0);
+      rig.accessoryGroup.add(st);
+    }
+  }
+
+  if (activeAcc === 'acc-selendang-songket') {
+    const sMat = new THREE.MeshStandardMaterial({ color: 0x93232c, roughness: 0.65 });
+    const gMat = new THREE.MeshStandardMaterial({ color: 0xe9c05e, roughness: 0.3, metalness: 0.5 });
+    const sash = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.62, 0.37), sMat);
+    sash.position.set(-0.18, 0.96, 0);
+    sash.rotation.z = -0.25;
+    const fringe = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.08, 0.38), gMat);
+    fringe.position.set(-0.12, 0.66, 0);
+    rig.accessoryGroup.add(sash, fringe);
+  } else if (activeAcc === 'acc-keris-pusaka') {
+    const wood = new THREE.MeshStandardMaterial({ color: 0x7a4b2a, roughness: 0.6 });
+    const brass = new THREE.MeshStandardMaterial({ color: 0xe6b450, roughness: 0.25, metalness: 0.8 });
+    const sheath = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.08), wood);
+    sheath.position.set(0.14, 0.68, -0.22);
+    sheath.rotation.z = -0.45;
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.1), brass);
+    hilt.position.set(0.24, 0.86, -0.22);
+    rig.accessoryGroup.add(sheath, hilt);
+  } else if (activeAcc === 'acc-kalung-bunga-bali') {
+    const petal = new THREE.MeshStandardMaterial({ color: 0xf7f2de, roughness: 0.5 });
+    const center = new THREE.MeshStandardMaterial({ color: 0xf5c542, roughness: 0.4 });
+    const necklace = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.035, 6, 12), petal);
+    necklace.rotation.x = Math.PI / 2.2;
+    necklace.position.set(0, 1.18, 0.06);
+    const pendant = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.06), center);
+    pendant.position.set(0, 1.07, 0.19);
+    rig.accessoryGroup.add(necklace, pendant);
+  } else if (activeAcc === 'spc-lencana-sahabat-tuli') {
+    const jade = new THREE.MeshStandardMaterial({ color: 0x1e6e5c, roughness: 0.35, metalness: 0.3 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xe6b450, roughness: 0.25, metalness: 0.8 });
+    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 6), gold);
+    badge.rotation.x = Math.PI / 2;
+    badge.position.set(0.14, 1.05, 0.18);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), jade);
+    gem.position.set(0.14, 1.05, 0.21);
+    rig.accessoryGroup.add(badge, gem);
+  } else if (activeAcc === 'spc-kalung-talempong') {
+    const gold = new THREE.MeshStandardMaterial({ color: 0xd99b2e, roughness: 0.22, metalness: 0.85 });
+    const cord = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.025, 6, 12), new THREE.MeshStandardMaterial({ color: 0x7b1d26, roughness: 0.7 }));
+    cord.rotation.x = Math.PI / 2.2;
+    cord.position.set(0, 1.18, 0.06);
+    const gong = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.06, 8), gold);
+    gong.rotation.x = Math.PI / 2;
+    gong.position.set(0, 1.04, 0.19);
+    rig.accessoryGroup.add(cord, gong);
+  }
+}
+
+
+type VillageCulture = 'jawa' | 'minang' | 'bali';
+
+function addLowPolyHouse(
+  parent: THREE.Group,
+  position: [number, number, number],
+  wallMaterial: THREE.Material,
+  roofMaterial: THREE.Material,
+  woodMaterial: THREE.Material,
+  accentMaterial: THREE.Material,
+  scale = 1,
+) {
+  const house = new THREE.Group();
+  house.position.set(...position);
+  house.scale.setScalar(scale);
+
+  const foundation = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.28, 2.8), woodMaterial);
+  foundation.position.y = 0.14;
+  foundation.receiveShadow = true;
+
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(3.05, 1.75, 2.35), wallMaterial);
+  walls.position.y = 1.12;
+  walls.castShadow = true;
+  walls.receiveShadow = true;
+
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.28, 0.09), woodMaterial);
+  door.position.set(0, 0.78, 1.2);
+  door.castShadow = true;
+
+  const windowMaterial = new THREE.MeshStandardMaterial({ color: 0x8fc5ce, roughness: 0.38, metalness: 0.12 });
+  [-0.92, 0.92].forEach((x) => {
+    const window = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 0.08), windowMaterial);
+    window.position.set(x, 1.25, 1.2);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.1), woodMaterial);
+    frame.position.copy(window.position);
+    frame.position.z -= 0.035;
+    house.add(frame, window);
+  });
+
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.55, 1.35, 4), roofMaterial);
+  roof.rotation.y = Math.PI / 4;
+  roof.position.y = 2.55;
+  roof.castShadow = true;
+
+  const porch = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.16, 0.8), woodMaterial);
+  porch.position.set(0, 0.3, 1.65);
+  const step = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.14, 0.38), woodMaterial);
+  step.position.set(0, 0.12, 2.12);
+
+  house.add(foundation, walls, door, roof, porch, step);
+  parent.add(house);
+}
+
+function addMarketStall(
+  parent: THREE.Group,
+  position: [number, number, number],
+  woodMaterial: THREE.Material,
+  roofMaterial: THREE.Material,
+  accentMaterial: THREE.Material,
+) {
+  const stall = new THREE.Group();
+  stall.position.set(...position);
+
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.85, 1.0), woodMaterial);
+  counter.position.y = 0.48;
+  counter.castShadow = true;
+  const top = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.12, 1.2), accentMaterial);
+  top.position.y = 0.96;
+
+  [-1.12, 1.12].forEach((x) => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.1, 0.12), woodMaterial);
+    post.position.set(x, 1.55, -0.28);
+    post.castShadow = true;
+    stall.add(post);
+  });
+  const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.75, 0.65, 4), roofMaterial);
+  canopy.rotation.y = Math.PI / 4;
+  canopy.scale.set(1, 0.55, 0.72);
+  canopy.position.set(0, 2.55, -0.25);
+  canopy.castShadow = true;
+
+  const produceColors = [0xd85a42, 0xe6b450, 0x6d9b52, 0xb65b79];
+  produceColors.forEach((color, index) => {
+    const item = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 7, 5),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.82 }),
+    );
+    item.position.set(-0.78 + (index % 4) * 0.5, 1.13, 0.08);
+    item.scale.y = 0.8;
+    stall.add(item);
+  });
+
+  stall.add(counter, top, canopy);
+  parent.add(stall);
+}
+
+function addBench(parent: THREE.Group, position: [number, number, number], wood: THREE.Material) {
+  const bench = new THREE.Group();
+  bench.position.set(...position);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.14, 0.52), wood);
+  seat.position.y = 0.58;
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.68, 0.12), wood);
+  back.position.set(0, 0.94, -0.2);
+  [-0.68, 0.68].forEach((x) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 0.14), wood);
+    leg.position.set(x, 0.29, 0);
+    bench.add(leg);
+  });
+  bench.add(seat, back);
+  parent.add(bench);
+}
+
+function addVillageLamp(parent: THREE.Group, position: [number, number, number], wood: THREE.Material, glow: THREE.Material) {
+  const lamp = new THREE.Group();
+  lamp.position.set(...position);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 2.1, 6), wood);
+  post.position.y = 1.05;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.32, 4), wood);
+  cap.rotation.y = Math.PI / 4;
+  cap.position.y = 2.32;
+  const light = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 0.38), glow);
+  light.position.y = 1.98;
+  lamp.add(post, cap, light);
+  parent.add(lamp);
+}
+
+function addFlowerPot(parent: THREE.Group, position: [number, number, number], potMaterial: THREE.Material) {
+  const pot = new THREE.Group();
+  pot.position.set(...position);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.17, 0.38, 7), potMaterial);
+  base.position.y = 0.19;
+  const soil = new THREE.Mesh(new THREE.CircleGeometry(0.19, 8), new THREE.MeshStandardMaterial({ color: 0x4c3827 }));
+  soil.rotation.x = -Math.PI / 2;
+  soil.position.y = 0.39;
+  pot.add(base, soil);
+  for (let i = 0; i < 5; i++) {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.5 + (i % 2) * 0.16, 5), new THREE.MeshStandardMaterial({ color: 0x3d7b43 }));
+    stem.position.set(Math.cos(i * 1.25) * 0.12, 0.66, Math.sin(i * 1.25) * 0.12);
+    stem.rotation.z = Math.cos(i * 1.25) * 0.22;
+    const bloom = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12, 0), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xe8a5a0 : 0xf1d27a }));
+    bloom.position.copy(stem.position);
+    bloom.position.y += 0.28;
+    pot.add(stem, bloom);
+  }
+  parent.add(pot);
+}
+
+function addDistrictDecorations(
+  parent: THREE.Group,
+  culture: VillageCulture,
+  wood: THREE.Material,
+  wall: THREE.Material,
+  roof: THREE.Material,
+  accent: THREE.Material,
+  glow: THREE.Material,
+) {
+  // Small residential buildings and public facilities make each district feel inhabited.
+  if (culture === 'jawa') {
+    addLowPolyHouse(parent, [-6.3, 0, -4.4], wall, roof, wood, accent, 0.78);
+    addLowPolyHouse(parent, [7.1, 0, -4.8], wall, roof, wood, accent, 0.68);
+    addMarketStall(parent, [-6.0, 0, 4.6], wood, roof, accent);
+    addBench(parent, [6.2, 0, 4.0], wood);
+  } else if (culture === 'minang') {
+    addLowPolyHouse(parent, [-6.6, 0, -4.5], wall, roof, wood, accent, 0.82);
+    addLowPolyHouse(parent, [7.0, 0, -4.3], wall, roof, wood, accent, 0.72);
+    addMarketStall(parent, [-6.0, 0, 4.6], wood, roof, accent);
+    addBench(parent, [6.4, 0, 4.1], wood);
+  } else {
+    addLowPolyHouse(parent, [-6.5, 0, -4.5], wall, roof, wood, accent, 0.76);
+    addLowPolyHouse(parent, [7.0, 0, -4.4], wall, roof, wood, accent, 0.7);
+    addMarketStall(parent, [-6.0, 0, 4.5], wood, roof, accent);
+    addBench(parent, [6.1, 0, 4.2], wood);
+  }
+
+  addVillageLamp(parent, [-8.1, 0, 1.7], wood, glow);
+  addVillageLamp(parent, [8.2, 0, 1.8], wood, glow);
+  addFlowerPot(parent, [-4.5, 0, 5.8], wall);
+  addFlowerPot(parent, [4.8, 0, 5.9], wall);
+
+  // Short fence segments frame gardens without blocking the main walking routes.
+  const fence = new THREE.Group();
+  [-1, 1].forEach((side) => {
+    for (let i = 0; i < 4; i++) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.8, 0.12), wood);
+      post.position.set(side * (7.8 + i * 0.55), 0.4, -0.1);
+      fence.add(post);
+    }
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.12), wood);
+    rail.position.set(side * 8.6, 0.62, -0.1);
+    fence.add(rail);
+  });
+  parent.add(fence);
+}
+
+// 1. KAWASAN JAWA: Rumah Joglo + Pendopo + Gong
+export function buildJawaDistrict(tex: VillageTextures): THREE.Group {
+  const group = new THREE.Group();
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x7a746c, roughness: 0.92 });
+  const woodMat = new THREE.MeshStandardMaterial({ map: tex.teakWood, roughness: 0.75 });
+  const wallMat = new THREE.MeshStandardMaterial({ map: tex.gebyokBatik, roughness: 0.65 });
+  const roofMat = new THREE.MeshStandardMaterial({ map: tex.jogloRoof, roughness: 0.8 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xe6b450, roughness: 0.28, metalness: 0.82 });
+  const lanternGlow = new THREE.MeshStandardMaterial({
+    color: 0xffe4a0,
+    emissive: 0xffa833,
+    emissiveIntensity: 1.8,
+    roughness: 0.3,
+  });
+
+  // --- RUMAH JOGLO (Main Traditional House) ---
+  const joglo = new THREE.Group();
+  joglo.position.set(-1.5, 0, -2.5);
+
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.45, 5.6), stoneMat);
+  plinth.position.y = 0.225;
+  plinth.receiveShadow = true;
+  plinth.castShadow = true;
+
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.3, 4.4), wallMat);
+  walls.position.y = 1.6;
+  walls.castShadow = true;
+  walls.receiveShadow = true;
+
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.75, 0.14), woodMat);
+  door.position.set(0, 1.32, 2.2);
+
+  // 4 outer veranda pillars
+  [
+    [-2.9, 2.45],
+    [2.9, 2.45],
+    [-2.9, -2.45],
+    [2.9, -2.45],
+  ].forEach(([px, pz]) => {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 2.4, 8), woodMat);
+    p.position.set(px, 1.6, pz);
+    p.castShadow = true;
+    joglo.add(p);
+  });
+
+  // 3-tier Joglo pyramidal roof (Pananggap -> Penanggap Atas -> Brunjung)
+  const roofLower = new THREE.Mesh(new THREE.ConeGeometry(5.2, 1.3, 4), roofMat);
+  roofLower.rotation.y = Math.PI / 4;
+  roofLower.position.y = 3.35;
+  roofLower.castShadow = true;
+
+  const roofMid = new THREE.Mesh(new THREE.ConeGeometry(3.3, 1.3, 4), roofMat);
+  roofMid.rotation.y = Math.PI / 4;
+  roofMid.position.y = 4.25;
+  roofMid.castShadow = true;
+
+  const roofTop = new THREE.Mesh(new THREE.ConeGeometry(1.75, 1.7, 4), roofMat);
+  roofTop.rotation.y = Math.PI / 4;
+  roofTop.position.y = 5.35;
+  roofTop.castShadow = true;
+
+  const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, 0.55, 6), goldMat);
+  finial.position.y = 6.35;
+
+  // Hanging brass lantern
+  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.34, 6), lanternGlow);
+  lantern.position.set(0, 2.35, 2.45);
+  const jogloLight = new THREE.PointLight(0xffb454, 4.5, 11, 1.6);
+  jogloLight.position.set(0, 2.2, 2.7);
+
+  joglo.add(plinth, walls, door, roofLower, roofMid, roofTop, finial, lantern, jogloLight);
+  group.add(joglo);
+
+  // --- PENDOPO (Open-air Pavilion beside Joglo) ---
+  const pendopo = new THREE.Group();
+  pendopo.position.set(4.5, 0, 1.2);
+  const pFloor = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.38, 4.8), stoneMat);
+  pFloor.position.y = 0.19;
+  pFloor.receiveShadow = true;
+  pFloor.castShadow = true;
+
+  [
+    [-2.0, -2.0],
+    [2.0, -2.0],
+    [-2.0, 2.0],
+    [2.0, 2.0],
+    [-0.9, -0.9],
+    [0.9, -0.9],
+    [-0.9, 0.9],
+    [0.9, 0.9],
+  ].forEach(([px, pz]) => {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.1, 0.2), woodMat);
+    col.position.set(px, 1.4, pz);
+    col.castShadow = true;
+    pendopo.add(col);
+  });
+
+  const pRoof1 = new THREE.Mesh(new THREE.ConeGeometry(4.0, 1.0, 4), roofMat);
+  pRoof1.rotation.y = Math.PI / 4;
+  pRoof1.position.y = 2.9;
+  pRoof1.castShadow = true;
+
+  const pRoof2 = new THREE.Mesh(new THREE.ConeGeometry(2.0, 1.25, 4), roofMat);
+  pRoof2.rotation.y = Math.PI / 4;
+  pRoof2.position.y = 3.75;
+  pRoof2.castShadow = true;
+
+  // Bronze Gong stand inside Pendopo
+  const gongStandL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), woodMat);
+  gongStandL.position.set(-0.5, 0.88, 0);
+  const gongStandR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), woodMat);
+  gongStandR.position.set(0.5, 0.88, 0);
+  const gongBar = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 0.12), woodMat);
+  gongBar.position.set(0, 1.38, 0);
+  const gongDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.08, 12), goldMat);
+  gongDisc.rotation.x = Math.PI / 2;
+  gongDisc.position.set(0, 0.95, 0);
+
+  pendopo.add(pFloor, pRoof1, pRoof2, gongStandL, gongStandR, gongBar, gongDisc);
+  group.add(pendopo);
+
+  addDistrictDecorations(group, 'jawa', woodMat, wallMat, roofMat, goldMat, lanternGlow);
+  return group;
+}
+
+// 2. KAWASAN MINANGKABAU: Rumah Gadang (Gonjong Roofs) + Rangkiang
+export function buildMinangDistrict(tex: VillageTextures): THREE.Group {
+  const group = new THREE.Group();
+  const woodMat = new THREE.MeshStandardMaterial({ map: tex.teakWood, roughness: 0.78 });
+  const wallMat = new THREE.MeshStandardMaterial({ map: tex.minangWall, roughness: 0.6 });
+  const roofMat = new THREE.MeshStandardMaterial({
+    map: tex.minangRoof,
+    roughness: 0.35,
+    metalness: 0.55,
+  });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xe6b450, roughness: 0.28, metalness: 0.85 });
+  const lanternGlow = new THREE.MeshStandardMaterial({
+    color: 0xffe09c,
+    emissive: 0xff9f32,
+    emissiveIntensity: 1.7,
+    roughness: 0.3,
+  });
+
+  // --- RUMAH GADANG ---
+  const gadang = new THREE.Group();
+  gadang.position.set(0, 0, -2.8);
+
+  // Stilts (Tiang Panggung)
+  for (let x = -3.6; x <= 3.6; x += 1.8) {
+    for (let z = -1.6; z <= 1.6; z += 1.6) {
+      const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.15, 8), woodMat);
+      stilt.position.set(x, 0.575, z);
+      stilt.castShadow = true;
+      gadang.add(stilt);
+    }
+  }
+
+  // Raised wooden floor deck
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.25, 4.0), woodMat);
+  deck.position.y = 1.2;
+  deck.castShadow = true;
+  deck.receiveShadow = true;
+
+  // Polychrome carved Minang walls
+  const body = new THREE.Mesh(new THREE.BoxGeometry(7.6, 2.2, 3.5), wallMat);
+  body.position.y = 2.4;
+  body.castShadow = true;
+
+  // Front wooden staircase
+  for (let s = 0; s < 4; s++) {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.22, 0.35), woodMat);
+    step.position.set(0, 0.18 + s * 0.26, 2.5 - s * 0.28);
+    step.castShadow = true;
+    gadang.add(step);
+  }
+
+  // Sweeping Gonjong Roof Body (custom curved saddle + 6 iconic spires)
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.7, 3.9), roofMat);
+  ridge.position.y = 3.75;
+  ridge.castShadow = true;
+
+  const gonjongPositions = [-3.9, -2.4, -0.9, 0.9, 2.4, 3.9];
+  gonjongPositions.forEach((gx, idx) => {
+    const isOuter = idx === 0 || idx === 5;
+    const h = isOuter ? 2.45 : 1.95;
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.75, h, 4), roofMat);
+    spire.rotation.y = Math.PI / 4;
+    spire.rotation.z = gx < 0 ? 0.22 : -0.22;
+    spire.position.set(gx, 4.45 + (isOuter ? 0.3 : 0.05), 0);
+    spire.castShadow = true;
+
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.45, 4), goldMat);
+    tip.position.set(gx + (gx < 0 ? -0.22 : 0.22), 4.45 + h * 0.5 + (isOuter ? 0.45 : 0.2), 0);
+    gadang.add(spire, tip);
+  });
+
+  const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.28), lanternGlow);
+  lantern.position.set(0, 2.6, 1.95);
+  const minangLight = new THREE.PointLight(0xffb55a, 4.5, 11, 1.6);
+  minangLight.position.set(0, 2.5, 2.4);
+
+  gadang.add(deck, body, ridge, lantern, minangLight);
+  group.add(gadang);
+
+  // --- RANGKIANG (Traditional Minang Rice Granary) ---
+  const rangkiang = new THREE.Group();
+  rangkiang.position.set(5.4, 0, 1.6);
+  [
+    [-0.65, -0.65],
+    [0.65, -0.65],
+    [-0.65, 0.65],
+    [0.65, 0.65],
+  ].forEach(([px, pz]) => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.2, 6), woodMat);
+    post.position.set(px, 0.6, pz);
+    post.castShadow = true;
+    rangkiang.add(post);
+  });
+  const rBody = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.35, 1.7), wallMat);
+  rBody.position.y = 1.85;
+  rBody.castShadow = true;
+  const rSpireL = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.3, 4), roofMat);
+  rSpireL.position.set(-0.65, 2.95, 0);
+  rSpireL.rotation.z = 0.2;
+  const rSpireR = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.3, 4), roofMat);
+  rSpireR.position.set(0.65, 2.95, 0);
+  rSpireR.rotation.z = -0.2;
+  rangkiang.add(rBody, rSpireL, rSpireR);
+  group.add(rangkiang);
+
+  addDistrictDecorations(group, 'minang', woodMat, wallMat, roofMat, goldMat, lanternGlow);
+  return group;
+}
+
+// 3. KAWASAN BALI: Candi Bentar Split Gate + Bale Adat Bali
+export function buildBaliDistrict(tex: VillageTextures): THREE.Group {
+  const group = new THREE.Group();
+  const stoneMat = new THREE.MeshStandardMaterial({ map: tex.baliStone, roughness: 0.85 });
+  const parasMat = new THREE.MeshStandardMaterial({ color: 0x8f887d, roughness: 0.9 });
+  const woodMat = new THREE.MeshStandardMaterial({ map: tex.teakWood, roughness: 0.7 });
+  const ijukMat = new THREE.MeshStandardMaterial({ map: tex.baliIjuk, roughness: 0.92 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xe6b450, roughness: 0.25, metalness: 0.85 });
+  const lanternGlow = new THREE.MeshStandardMaterial({
+    color: 0xffdf94,
+    emissive: 0xffa630,
+    emissiveIntensity: 1.7,
+    roughness: 0.3,
+  });
+
+  // --- CANDI BENTAR (Twin Split Gate Towers) ---
+  const gate = new THREE.Group();
+  gate.position.set(-2.5, 0, 2.2);
+  [-1.55, 1.55].forEach((tx) => {
+    const tower = new THREE.Group();
+    tower.position.set(tx, 0, 0);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 1.3), parasMat);
+    base.position.y = 0.55;
+    base.castShadow = true;
+
+    const mid = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.4, 1.1), stoneMat);
+    mid.position.y = 1.8;
+    mid.castShadow = true;
+
+    const tier1 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.9), stoneMat);
+    tier1.position.y = 2.85;
+    tier1.castShadow = true;
+
+    const tier2 = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.1, 4), stoneMat);
+    tier2.rotation.y = Math.PI / 4;
+    tier2.position.y = 3.75;
+    tier2.castShadow = true;
+
+    const goldCrown = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), goldMat);
+    goldCrown.position.y = 4.4;
+
+    tower.add(base, mid, tier1, tier2, goldCrown);
+    gate.add(tower);
+  });
+  group.add(gate);
+
+  // --- BALE ADAT BALI (Traditional Balinese Pavilion & House) ---
+  const bale = new THREE.Group();
+  bale.position.set(2.2, 0, -2.2);
+
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.7, 4.6), parasMat);
+  plinth.position.y = 0.35;
+  plinth.receiveShadow = true;
+  plinth.castShadow = true;
+
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(5.0, 2.1, 2.2), stoneMat);
+  backWall.position.set(0, 1.75, -0.9);
+  backWall.castShadow = true;
+
+  [
+    [-2.2, 1.8],
+    [-0.75, 1.8],
+    [0.75, 1.8],
+    [2.2, 1.8],
+    [-2.2, -1.8],
+    [2.2, -1.8],
+  ].forEach(([px, pz]) => {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.2, 8), woodMat);
+    col.position.set(px, 1.8, pz);
+    col.castShadow = true;
+    bale.add(col);
+  });
+
+  // Multi-tiered Ijuk thatched roof
+  const r1 = new THREE.Mesh(new THREE.ConeGeometry(4.2, 1.4, 4), ijukMat);
+  r1.rotation.y = Math.PI / 4;
+  r1.position.y = 3.45;
+  r1.castShadow = true;
+
+  const r2 = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.2, 4), ijukMat);
+  r2.rotation.y = Math.PI / 4;
+  r2.position.y = 4.35;
+  r2.castShadow = true;
+
+  const murda = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.65, 6), goldMat);
+  murda.position.y = 5.2;
+
+  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.32, 6), lanternGlow);
+  lantern.position.set(0, 2.45, 1.85);
+  const baliLight = new THREE.PointLight(0xffb454, 4.5, 11, 1.6);
+  baliLight.position.set(0, 2.4, 2.2);
+
+  bale.add(plinth, backWall, r1, r2, murda, lantern, baliLight);
+  group.add(bale);
+
+  addDistrictDecorations(group, 'bali', woodMat, stoneMat, ijukMat, goldMat, lanternGlow);
+  return group;
+}

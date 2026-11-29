@@ -1,0 +1,6 @@
+{
+  "name": "The Silent Village",
+  "description": "A 3D Pixel Art Indonesian Cultural & BISINDO Sign Language Adventure RPG.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

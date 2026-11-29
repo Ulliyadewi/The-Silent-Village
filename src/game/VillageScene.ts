@@ -1,0 +1,1093 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createVillageTextures, VillageTextures } from './textures';
+import {
+  applyAlexLoadout,
+  buildBaliDistrict,
+  buildCharacterRig,
+  buildJawaDistrict,
+  buildMinangDistrict,
+  CharacterRig,
+} from './worldBuilder';
+import { LEVELS } from './data';
+import { EquippedLoadout, GraphicsQuality } from './types';
+import { soundEngine } from './sound';
+
+export type SceneMode = 'panorama' | 'preview' | 'gameplay';
+
+export interface ProximityTarget {
+  type: 'npc' | 'collectible';
+  id: string;
+  label: string;
+  levelId: number;
+}
+
+export interface VillageSceneCallbacks {
+  onProximityChange: (target: ProximityTarget | null) => void;
+  onInteract: (target: ProximityTarget) => void;
+}
+
+// Pre-allocated scratch math objects (zero GC in loop)
+const _camTarget = new THREE.Vector3();
+const _camPosTarget = new THREE.Vector3();
+const _lookTarget = new THREE.Vector3();
+const _dummy = new THREE.Object3D();
+
+export class VillageSceneController {
+  private container: HTMLElement;
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private textures: VillageTextures;
+  private isSoftwareGl: boolean;
+  private frameId = 0;
+  private disposed = false;
+  private clock = new THREE.Clock();
+
+  private mode: SceneMode = 'panorama';
+  private activeLevelId = 1;
+  private quality: GraphicsQuality = 'high';
+  private cameraSensitivity = 1.0;
+  private controlScheme: 'wasd' | 'arrows' = 'wasd';
+
+  private alexRig!: CharacterRig;
+  private alexPos = new THREE.Vector3(-16, 0, 10);
+  private alexVelY = 0;
+  private alexGrounded = true;
+  private alexYaw = 0;
+  private previewYaw = 0.35;
+  private isDraggingPreview = false;
+  private lastPointerX = 0;
+
+  private npcs: {
+    levelId: number;
+    name: string;
+    rig: CharacterRig;
+    home: THREE.Vector3;
+    phase: number;
+    activity: 'walk' | 'work' | 'idle';
+    wanderRadius: number;
+    interactive: boolean;
+  }[] = [];
+
+  private collectibles: {
+    id: string;
+    levelId: number;
+    name: string;
+    mesh: THREE.Group;
+    basePos: THREE.Vector3;
+    collected: boolean;
+  }[] = [];
+
+  private clouds: THREE.Group[] = [];
+  private birds: { group: THREE.Group; wingL: THREE.Mesh; wingR: THREE.Mesh; center: THREE.Vector3; radius: number; speed: number; phase: number }[] = [];
+  private foliageGroups: { group: THREE.Group; phase: number }[] = [];
+  private fireflies!: THREE.Points;
+  private fireflyBasePos!: Float32Array;
+  private sunLight!: THREE.DirectionalLight;
+
+  // Input state
+  private heldKeys = new Set<string>();
+  private touchMove = { x: 0, y: 0 };
+  private jumpQueued = false;
+  private interactQueued = false;
+  private currentProximity: ProximityTarget | null = null;
+  private callbacks: VillageSceneCallbacks;
+  private foundCollectibleIds = new Set<string>();
+
+  private resizeObserver: ResizeObserver;
+
+  constructor(container: HTMLElement, callbacks: VillageSceneCallbacks) {
+    this.container = container;
+    this.callbacks = callbacks;
+
+    this.isSoftwareGl = (() => {
+      try {
+        const gl = document.createElement('canvas').getContext('webgl2');
+        if (!gl) return true;
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+        const gpu = String(gl.getParameter(param));
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+      } catch {
+        return true;
+      }
+    })();
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isSoftwareGl,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.setPixelRatio(
+      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2),
+    );
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+    this.renderer.setSize(width, height);
+    container.appendChild(this.renderer.domElement);
+
+    this.scene = new THREE.Scene();
+    const skyColor = 0x263b4d;
+    this.scene.background = new THREE.Color(skyColor);
+    this.scene.fog = new THREE.FogExp2(skyColor, 0.0115);
+
+    this.camera = new THREE.PerspectiveCamera(46, width / height, 0.2, 220);
+    this.camera.position.set(0, 12, 26);
+
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+
+    this.textures = createVillageTextures(this.renderer.capabilities.getMaxAnisotropy());
+    this.buildLighting();
+    this.buildEnvironment();
+    this.buildDistricts();
+    this.buildActors();
+    this.buildCollectibles();
+    this.buildAtmosphere();
+
+    this.bindEvents();
+    this.resizeObserver = new ResizeObserver(() => this.handleResize());
+    this.resizeObserver.observe(container);
+
+    if (!this.isSoftwareGl) {
+      this.renderer.compile(this.scene, this.camera);
+    }
+
+    this.tick();
+  }
+
+  private buildLighting() {
+    const hemi = new THREE.HemisphereLight(0x9bd2f2, 0x4b3f30, 0.85);
+    this.scene.add(hemi);
+
+    this.sunLight = new THREE.DirectionalLight(0xffdfb0, 2.1);
+    this.sunLight.position.set(22, 28, 18);
+    this.sunLight.castShadow = !this.isSoftwareGl;
+    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.camera.near = 2;
+    this.sunLight.shadow.camera.far = 90;
+    const d = 34;
+    this.sunLight.shadow.camera.left = -d;
+    this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d;
+    this.sunLight.shadow.camera.bottom = -d;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.02;
+    this.scene.add(this.sunLight);
+
+    const rim = new THREE.DirectionalLight(0x88b8e6, 0.55);
+    rim.position.set(-24, 14, -22);
+    this.scene.add(rim);
+  }
+
+  private buildEnvironment() {
+    // Extended green village ground
+    const groundMat = new THREE.MeshStandardMaterial({
+      map: this.textures.grass,
+      roughness: 0.94,
+    });
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 120), groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    this.scene.add(ground);
+
+    // Main cobblestone footpath connecting Jawa (-20) <-> Minang (0) <-> Bali (20)
+    const pathMat = new THREE.MeshStandardMaterial({
+      map: this.textures.cobble,
+      roughness: 0.88,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const mainPath = new THREE.Mesh(new THREE.PlaneGeometry(52, 3.0), pathMat);
+    mainPath.rotation.x = -Math.PI / 2;
+    mainPath.position.set(0, 0.03, 5.2);
+    mainPath.receiveShadow = true;
+    this.scene.add(mainPath);
+
+    // Branch paths to each district plaza
+    [-18, 0, 18].forEach((px) => {
+      const spur = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 5.4), pathMat);
+      spur.rotation.x = -Math.PI / 2;
+      spur.position.set(px, 0.035, 2.2);
+      spur.receiveShadow = true;
+      this.scene.add(spur);
+    });
+
+    // Winding River between Jawa & Minangkabau (around x = -9)
+    const waterMat = new THREE.MeshPhysicalMaterial({
+      map: this.textures.water,
+      color: 0x3b96b0,
+      roughness: 0.18,
+      metalness: 0.1,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.12,
+    });
+    const river = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 90), waterMat);
+    river.rotation.x = -Math.PI / 2;
+    river.position.set(-9.2, 0.04, 0);
+    river.receiveShadow = true;
+    this.scene.add(river);
+
+    // Pond in Bali garden
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(2.6, 18), waterMat);
+    pond.rotation.x = -Math.PI / 2;
+    pond.position.set(23.5, 0.045, 8.8);
+    this.scene.add(pond);
+
+    // Wooden Arch Bridge over river at z = 5.2, x = -9.2
+    const bridgeGroup = new THREE.Group();
+    bridgeGroup.position.set(-9.2, 0, 5.2);
+    const woodMat = new THREE.MeshStandardMaterial({ map: this.textures.teakWood, roughness: 0.78 });
+    for (let i = -3; i <= 3; i++) {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.18, 3.2), woodMat);
+      const archY = Math.cos((i / 3.5) * (Math.PI / 2)) * 0.55 + 0.12;
+      plank.position.set(i * 0.78, archY, 0);
+      plank.castShadow = true;
+      plank.receiveShadow = true;
+      bridgeGroup.add(plank);
+    }
+    [-1.5, 1.5].forEach((rz) => {
+      for (let i = -2; i <= 2; i += 2) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.95, 0.16), woodMat);
+        post.position.set(i * 1.1, 0.65, rz);
+        post.castShadow = true;
+        bridgeGroup.add(post);
+      }
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.12, 0.12), woodMat);
+      rail.position.set(0, 1.1, rz);
+      bridgeGroup.add(rail);
+    });
+    this.scene.add(bridgeGroup);
+
+    // Terraced Rice Paddies (Sawah Terasering)
+    const paddyMat = new THREE.MeshStandardMaterial({
+      map: this.textures.paddy,
+      roughness: 0.85,
+    });
+    const bankMat = new THREE.MeshStandardMaterial({ color: 0x5c4732, roughness: 0.95 });
+    const paddyPlots: [number, number, number, number, number][] = [
+      [-23, -12, 12, 6, 0.25],
+      [-22, -16.5, 11, 5, 0.65],
+      [6, -13, 14, 6, 0.3],
+      [7, -18, 12, 5, 0.75],
+      [-15, 14, 11, 5, 0.22],
+      [12, 15, 13, 5.5, 0.25],
+    ];
+    paddyPlots.forEach(([px, pz, w, d, h]) => {
+      const bank = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, h, d + 0.5), bankMat);
+      bank.position.set(px, h * 0.5, pz);
+      bank.receiveShadow = true;
+      const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), paddyMat);
+      top.position.set(px, h + 0.04, pz);
+      top.receiveShadow = true;
+      this.scene.add(bank, top);
+    });
+
+    // Distant Volcanic Mountains (Natural Horizon)
+    const mtnMat = new THREE.MeshStandardMaterial({ color: 0x324756, roughness: 0.95 });
+    const mtnPeakMat = new THREE.MeshStandardMaterial({ color: 0x485f6e, roughness: 0.9 });
+    const mountains: [number, number, number, number][] = [
+      [-42, -40, 18, 22],
+      [-18, -46, 22, 26],
+      [8, -48, 24, 30],
+      [36, -42, 20, 24],
+      [-52, -14, 16, 18],
+      [54, -12, 17, 19],
+    ];
+    mountains.forEach(([mx, mz, r, h]) => {
+      const base = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), mtnMat);
+      base.position.set(mx, h * 0.45, mz);
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(r * 0.45, h * 0.45, 7), mtnPeakMat);
+      peak.position.set(mx, h * 0.75, mz);
+      this.scene.add(base, peak);
+    });
+  }
+
+  private buildDistricts() {
+    const jawa = buildJawaDistrict(this.textures);
+    jawa.position.set(-18.5, 0, -2.5);
+    this.scene.add(jawa);
+
+    const minang = buildMinangDistrict(this.textures);
+    minang.position.set(0.5, 0, -2.5);
+    this.scene.add(minang);
+
+    const bali = buildBaliDistrict(this.textures);
+    bali.position.set(18.5, 0, -2.5);
+    this.scene.add(bali);
+  }
+
+  private buildActors() {
+    // Alex (Player)
+    this.alexRig = buildCharacterRig(this.textures.contactShadow);
+    this.alexRig.root.position.copy(this.alexPos);
+    this.scene.add(this.alexRig.root);
+
+    // 3 Cultural NPCs in fixed traditional attire (never affected by Alex customization)
+    const joko = buildCharacterRig(this.textures.contactShadow, 0xd9a679, 0x2a2320);
+    applyAlexLoadout(joko, {
+      top: 'top-surjan',
+      bottom: 'bot-kain-batik',
+      headgear: 'head-blangkon',
+      accessory: 'acc-keris-pusaka',
+      fullSet: null,
+    });
+    const jokoHome = new THREE.Vector3(-18.5, 0, 2.2);
+    joko.root.position.copy(jokoHome);
+    this.scene.add(joko.root);
+    this.npcs.push({ levelId: 1, name: 'Pak Joko', rig: joko, home: jokoHome, phase: 0.2, activity: 'walk', wanderRadius: 1.15, interactive: true });
+
+    const sari = buildCharacterRig(this.textures.contactShadow, 0xe4b68c, 0x1e1818);
+    applyAlexLoadout(sari, {
+      top: 'top-kaos-petualang',
+      bottom: 'bot-celana-kain',
+      headgear: 'head-deta',
+      accessory: 'acc-selendang-songket',
+      fullSet: 'set-penghulu-minang',
+    });
+    const sariHome = new THREE.Vector3(0.5, 0, 1.5);
+    sari.root.position.copy(sariHome);
+    this.scene.add(sari.root);
+    this.npcs.push({ levelId: 2, name: 'Uni Sari', rig: sari, home: sariHome, phase: 2.1, activity: 'walk', wanderRadius: 1.15, interactive: true });
+
+    const made = buildCharacterRig(this.textures.contactShadow, 0xdba97d, 0x1c1a1a);
+    applyAlexLoadout(made, {
+      top: 'top-kaos-petualang',
+      bottom: 'bot-celana-kain',
+      headgear: 'head-udeng',
+      accessory: 'acc-kalung-bunga-bali',
+      fullSet: 'set-payas-bali',
+    });
+    const madeHome = new THREE.Vector3(17.8, 0, 2.5);
+    made.root.position.copy(madeHome);
+    this.scene.add(made.root);
+    this.npcs.push({ levelId: 3, name: 'Bli Made', rig: made, home: madeHome, phase: 4.0, activity: 'walk', wanderRadius: 1.15, interactive: true });
+
+    // Ambient villagers animate the village but leave mission dialogue to the three main NPCs.
+    const addVillager = (
+      levelId: number,
+      name: string,
+      position: [number, number, number],
+      phase: number,
+      activity: 'walk' | 'work' | 'idle',
+      loadout: EquippedLoadout,
+      skin: number,
+      hair: number,
+      wanderRadius = 0.8,
+    ) => {
+      const rig = buildCharacterRig(this.textures.contactShadow, skin, hair);
+      applyAlexLoadout(rig, loadout);
+      const home = new THREE.Vector3(...position);
+      rig.root.position.copy(home);
+      this.scene.add(rig.root);
+      this.npcs.push({ levelId, name, rig, home, phase, activity, wanderRadius, interactive: false });
+    };
+
+    // Kampung Jawa
+    addVillager(1, 'Bu Rini', [-24.0, 0, 3.4], 1.4, 'work', {
+      top: 'top-beskap', bottom: 'bot-kain-batik', headgear: 'head-blangkon',
+      accessory: null, fullSet: null,
+    }, 0xd9a679, 0x34251e, 0);
+    addVillager(1, 'Mas Darto', [-12.8, 0, -0.8], 3.2, 'walk', {
+      top: 'top-surjan', bottom: 'bot-kain-batik', headgear: 'head-blangkon',
+      accessory: null, fullSet: null,
+    }, 0xc99068, 0x211b18, 0.95);
+
+    // Nagari Minangkabau
+    addVillager(2, 'Uni Laila', [-5.7, 0, 3.7], 2.6, 'work', {
+      top: 'top-kaos-petualang', bottom: 'bot-kain-batik', headgear: 'head-deta',
+      accessory: 'acc-selendang-songket', fullSet: null,
+    }, 0xe4b68c, 0x2a1d1a, 0);
+    addVillager(2, 'Uda Rafi', [6.4, 0, -0.2], 5.1, 'walk', {
+      top: 'top-beskap', bottom: 'bot-kain-batik', headgear: 'head-deta',
+      accessory: null, fullSet: null,
+    }, 0xc9916b, 0x241b18, 0.9);
+
+    // Desa Adat Bali
+    addVillager(3, 'Ni Luh', [12.5, 0, 3.7], 0.8, 'work', {
+      top: 'top-kaos-petualang', bottom: 'bot-celana-kain', headgear: 'head-udeng',
+      accessory: 'acc-kalung-bunga-bali', fullSet: null,
+    }, 0xe0ad83, 0x2a201a, 0);
+    addVillager(3, 'Wayan', [24.8, 0, -0.5], 4.4, 'walk', {
+      top: 'top-surjan', bottom: 'bot-celana-kain', headgear: 'head-udeng',
+      accessory: null, fullSet: null,
+    }, 0xc88f69, 0x211a17, 0.9);
+  }
+
+  private buildCollectibles() {
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xffd166,
+      emissive: 0xd98a2b,
+      emissiveIntensity: 0.65,
+      roughness: 0.25,
+      metalness: 0.75,
+    });
+    const gemMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.55,
+      roughness: 0.2,
+      metalness: 0.3,
+    });
+
+    LEVELS.forEach((lvl) => {
+      lvl.collectibles.forEach((col) => {
+        const g = new THREE.Group();
+        const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.14, 8), goldMat);
+        ped.position.y = 0.07;
+        const relic = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), gemMat);
+        relic.position.y = 0.72;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.04, 6, 16), goldMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.72;
+        g.add(ped, relic, ring);
+        g.position.set(col.pos[0], col.pos[1], col.pos[2]);
+        this.scene.add(g);
+        this.collectibles.push({
+          id: col.id,
+          levelId: lvl.id,
+          name: col.name,
+          mesh: g,
+          basePos: new THREE.Vector3(col.pos[0], col.pos[1], col.pos[2]),
+          collected: false,
+        });
+      });
+    });
+  }
+
+  private buildAtmosphere() {
+    // Tropical trees & palms (composite 3-part groups with wind sway)
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5f422b, roughness: 0.88 });
+    const leafDark = new THREE.MeshStandardMaterial({ color: 0x2f6a37, roughness: 0.78 });
+    const leafBright = new THREE.MeshStandardMaterial({ color: 0x458b46, roughness: 0.74 });
+
+    const treeCoords: [number, number, number][] = [
+      [-26, 2, 1.1],
+      [-24, -8, 1.25],
+      [-14, -7, 0.95],
+      [-12, 10, 1.05],
+      [-6, -7, 1.15],
+      [7.5, -7.5, 1.1],
+      [9.5, 9.5, 1.0],
+      [13, -7, 1.2],
+      [25, -6, 1.15],
+      [26, 4, 0.95],
+      [-29, 9, 1.3],
+      [29, 10, 1.2],
+      [-4, 12, 0.9],
+      [4, -10, 1.0],
+    ];
+
+    treeCoords.forEach(([tx, tz, sc], idx) => {
+      const tree = new THREE.Group();
+      tree.position.set(tx, 0, tz);
+      tree.scale.setScalar(sc);
+
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 2.3, 6), trunkMat);
+      trunk.position.y = 1.15;
+      trunk.castShadow = true;
+
+      const crown = new THREE.Group();
+      crown.position.y = 2.3;
+      const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 0), leafDark);
+      c1.position.y = 0.45;
+      c1.castShadow = true;
+      const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), leafBright);
+      c2.position.set(0.45, 0.9, 0.2);
+      c2.castShadow = true;
+      const c3 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68, 0), leafBright);
+      c3.position.set(-0.4, 0.85, -0.2);
+      crown.add(c1, c2, c3);
+
+      tree.add(trunk, crown);
+      this.scene.add(tree);
+      this.foliageGroups.push({ group: crown, phase: idx * 0.9 });
+    });
+
+    // Pixel-art clouds
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xf7efe4, roughness: 0.95 });
+    for (let i = 0; i < 8; i++) {
+      const cg = new THREE.Group();
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.0, 2.0), cloudMat);
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.8, 1.6), cloudMat);
+      b2.position.set(0.5, 0.7, 0);
+      const b3 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.65, 1.5), cloudMat);
+      b3.position.set(-1.1, 0.5, 0.2);
+      cg.add(b1, b2, b3);
+      cg.position.set(-34 + i * 10, 15 + (i % 3) * 1.8, -16 - (i % 2) * 8);
+      this.scene.add(cg);
+      this.clouds.push(cg);
+    }
+
+    // Flying birds
+    const birdMat = new THREE.MeshStandardMaterial({ color: 0xf4ede2, roughness: 0.7 });
+    for (let i = 0; i < 6; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.14), birdMat);
+      const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.42), birdMat);
+      wingL.position.set(0, 0.04, -0.22);
+      const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.42), birdMat);
+      wingR.position.set(0, 0.04, 0.22);
+      g.add(body, wingL, wingR);
+      this.scene.add(g);
+      this.birds.push({
+        group: g,
+        wingL,
+        wingR,
+        center: new THREE.Vector3((i - 2.5) * 9, 8.5 + (i % 2) * 1.6, -4),
+        radius: 5 + (i % 3) * 2.2,
+        speed: 0.45 + (i % 3) * 0.14,
+        phase: i * 1.3,
+      });
+    }
+
+    // Golden fireflies / warm dust particles
+    const count = 80;
+    const positions = new Float32Array(count * 3);
+    this.fireflyBasePos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const x = (Math.random() - 0.5) * 56;
+      const y = 0.6 + Math.random() * 4.2;
+      const z = (Math.random() - 0.5) * 24;
+      positions[i * 3] = x;
+      positions[i * 3 + 1] = y;
+      positions[i * 3 + 2] = z;
+      this.fireflyBasePos[i * 3] = x;
+      this.fireflyBasePos[i * 3 + 1] = y;
+      this.fireflyBasePos[i * 3 + 2] = z;
+    }
+    const ffGeo = new THREE.BufferGeometry();
+    ffGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const ffMat = new THREE.PointsMaterial({
+      color: 0xffd670,
+      size: 0.19,
+      transparent: true,
+      opacity: 0.85,
+    });
+    this.fireflies = new THREE.Points(ffGeo, ffMat);
+    this.scene.add(this.fireflies);
+  }
+
+  public setMode(mode: SceneMode, levelId?: number) {
+    this.mode = mode;
+    if (levelId !== undefined) {
+      this.activeLevelId = levelId;
+      const lvl = LEVELS.find((l) => l.id === levelId);
+      if (lvl && mode === 'gameplay') {
+        this.alexPos.set(lvl.spawnPos[0], lvl.spawnPos[1], lvl.spawnPos[2]);
+        this.alexVelY = 0;
+        this.alexGrounded = true;
+        this.alexYaw = Math.PI;
+      }
+    }
+    if (mode === 'preview') {
+      this.previewYaw = -0.25;
+      this.alexPos.set(0.5, 0, 5.2);
+      this.alexVelY = 0;
+      this.alexGrounded = true;
+    }
+  }
+
+  public rotatePreview(deltaYaw: number) {
+    this.previewYaw += deltaYaw;
+  }
+
+  public updateAlexLoadout(loadout: EquippedLoadout) {
+    applyAlexLoadout(this.alexRig, loadout);
+  }
+
+  public setFoundCollectibles(ids: string[]) {
+    this.foundCollectibleIds = new Set(ids);
+    this.collectibles.forEach((c) => {
+      c.collected = this.foundCollectibleIds.has(c.id);
+      c.mesh.visible = !c.collected;
+    });
+  }
+
+  public applySettings(
+    quality: GraphicsQuality,
+    cameraSensitivity: number,
+    controlScheme: 'wasd' | 'arrows',
+  ) {
+    this.quality = quality;
+    this.cameraSensitivity = cameraSensitivity;
+    this.controlScheme = controlScheme;
+    if (!this.isSoftwareGl) {
+      const pr =
+        quality === 'low' ? 1 : quality === 'medium' ? 1.5 : Math.min(window.devicePixelRatio, 2);
+      this.renderer.setPixelRatio(pr);
+      this.renderer.shadowMap.enabled = quality !== 'low';
+      this.sunLight.castShadow = quality !== 'low';
+    }
+  }
+
+  public setTouchMove(x: number, y: number) {
+    this.touchMove.x = x;
+    this.touchMove.y = y;
+  }
+
+  public triggerJump() {
+    this.jumpQueued = true;
+  }
+
+  public triggerInteract() {
+    this.interactQueued = true;
+  }
+
+  public groundHeightAt(x: number, z: number): number {
+    // Bridge arch height when crossing river around x = -9.2, z in [3.4, 7.0]
+    if (x > -12.1 && x < -6.3 && z > 3.2 && z < 7.2) {
+      const norm = (x - -9.2) / 2.9;
+      return Math.max(0, Math.cos(norm * (Math.PI / 2)) * 0.65);
+    }
+    return 0;
+  }
+
+  private bindEvents() {
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onBlur);
+
+    const dom = this.renderer.domElement;
+    dom.addEventListener('pointerdown', this.onPointerDown);
+    window.addEventListener('pointermove', this.onPointerMove);
+    window.addEventListener('pointerup', this.onPointerUp);
+  }
+
+  private onKeyDown = (e: KeyboardEvent) => {
+    this.heldKeys.add(e.code);
+    if (this.mode === 'gameplay') {
+      if (e.code === 'Space') {
+        this.jumpQueued = true;
+      }
+      if (e.code === 'KeyE') {
+        this.interactQueued = true;
+      }
+    }
+  };
+
+  private onKeyUp = (e: KeyboardEvent) => {
+    this.heldKeys.delete(e.code);
+  };
+
+  private onBlur = () => {
+    this.heldKeys.clear();
+  };
+
+  private onPointerDown = (e: PointerEvent) => {
+    if (this.mode === 'preview') {
+      this.isDraggingPreview = true;
+      this.lastPointerX = e.clientX;
+    }
+  };
+
+  private onPointerMove = (e: PointerEvent) => {
+    if (this.isDraggingPreview && this.mode === 'preview') {
+      const dx = e.clientX - this.lastPointerX;
+      this.lastPointerX = e.clientX;
+      this.previewYaw += dx * 0.012 * this.cameraSensitivity;
+    }
+  };
+
+  private onPointerUp = () => {
+    this.isDraggingPreview = false;
+  };
+
+  private handleResize() {
+    if (this.disposed) return;
+    const width = this.container.clientWidth || window.innerWidth;
+    const height = this.container.clientHeight || window.innerHeight;
+    if (width === 0 || height === 0) return;
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(width, height);
+  }
+
+  private afterDraw(cb: () => void) {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    if (!gl || typeof gl.fenceSync !== 'function') {
+      this.frameId = window.setTimeout(cb, 80);
+      return;
+    }
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!sync) {
+      this.frameId = window.setTimeout(cb, 80);
+      return;
+    }
+    gl.flush();
+    const poll = () => {
+      if (this.disposed) return;
+      const state = gl.getSyncParameter(sync, gl.SYNC_STATUS);
+      if (state === gl.UNSIGNALED) {
+        this.frameId = window.setTimeout(poll, 5);
+      } else {
+        gl.deleteSync(sync);
+        this.frameId = window.setTimeout(cb, 80);
+      }
+    };
+    this.frameId = window.setTimeout(poll, 5);
+  }
+
+  private tick = () => {
+    if (this.disposed) return;
+    const rawDt = this.clock.getDelta();
+    const dt = Math.min(rawDt, 0.05);
+    const elapsed = this.clock.elapsedTime;
+
+    this.updateAtmosphere(dt, elapsed);
+    this.updateNpcs(elapsed);
+    this.updateCollectibles(elapsed);
+    this.updateAlexAndCamera(dt, elapsed);
+
+    this.renderer.render(this.scene, this.camera);
+
+    if (this.isSoftwareGl) {
+      this.afterDraw(this.tick);
+    } else {
+      this.frameId = requestAnimationFrame(this.tick);
+    }
+  };
+
+  private updateAtmosphere(dt: number, elapsed: number) {
+    // Scroll river & pond water UV
+    this.textures.water.offset.y -= dt * 0.38;
+    this.textures.water.offset.x = Math.sin(elapsed * 0.7) * 0.04;
+
+    // Clouds drift
+    for (let i = 0; i < this.clouds.length; i++) {
+      const c = this.clouds[i];
+      c.position.x += dt * 0.65;
+      if (c.position.x > 46) c.position.x = -46;
+    }
+
+    // Tree canopy wind sway
+    for (let i = 0; i < this.foliageGroups.length; i++) {
+      const f = this.foliageGroups[i];
+      f.group.rotation.z = Math.sin(elapsed * 1.4 + f.phase) * 0.04;
+      f.group.rotation.x = Math.cos(elapsed * 1.1 + f.phase) * 0.03;
+    }
+
+    // Birds circle overhead
+    for (let i = 0; i < this.birds.length; i++) {
+      const b = this.birds[i];
+      const angle = elapsed * b.speed + b.phase;
+      const nx = b.center.x + Math.cos(angle) * b.radius;
+      const nz = b.center.z + Math.sin(angle) * b.radius * 0.65;
+      const ny = b.center.y + Math.sin(elapsed * 1.8 + b.phase) * 0.45;
+      b.group.position.set(nx, ny, nz);
+      b.group.rotation.y = -angle;
+      const flap = Math.sin(elapsed * 10 + b.phase) * 0.55;
+      b.wingL.rotation.x = flap;
+      b.wingR.rotation.x = -flap;
+    }
+
+    // Fireflies drift
+    const posAttr = this.fireflies.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < posAttr.count; i++) {
+      const bx = this.fireflyBasePos[i * 3];
+      const by = this.fireflyBasePos[i * 3 + 1];
+      const bz = this.fireflyBasePos[i * 3 + 2];
+      posAttr.setXYZ(
+        i,
+        bx + Math.sin(elapsed * 0.9 + i) * 0.45,
+        by + Math.sin(elapsed * 1.3 + i * 0.7) * 0.35,
+        bz + Math.cos(elapsed * 0.8 + i * 1.2) * 0.45,
+      );
+    }
+    posAttr.needsUpdate = true;
+  }
+
+  private updateNpcs(elapsed: number) {
+    for (let i = 0; i < this.npcs.length; i++) {
+      const npc = this.npcs[i];
+      const t = elapsed * (npc.activity === 'walk' ? 0.62 : 1.0) + npc.phase;
+
+      if (npc.activity === 'walk') {
+        const walkOffset = Math.sin(t) * npc.wanderRadius;
+        npc.rig.root.position.x = npc.home.x + walkOffset;
+        npc.rig.root.position.z = npc.home.z + Math.sin(t * 0.7) * npc.wanderRadius * 0.28;
+        const dir = Math.cos(t);
+        npc.rig.root.rotation.y = dir >= 0 ? Math.PI * 0.3 : -Math.PI * 0.3;
+
+        const stride = Math.sin(elapsed * 3.8 + npc.phase) * 0.32 * Math.abs(dir);
+        npc.rig.leftLeg.rotation.x = stride;
+        npc.rig.rightLeg.rotation.x = -stride;
+        npc.rig.leftArm.rotation.x = -stride * 0.7;
+        npc.rig.rightArm.rotation.x = stride * 0.7;
+        npc.rig.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 7 + npc.phase)) * 0.035;
+      } else if (npc.activity === 'work') {
+        npc.rig.root.position.copy(npc.home);
+        npc.rig.root.rotation.y = Math.PI * 0.12;
+        npc.rig.leftLeg.rotation.x = 0;
+        npc.rig.rightLeg.rotation.x = 0;
+        // Alternating hand movements imitate preparing goods, weaving, or crafting.
+        npc.rig.leftArm.rotation.x = -0.7 + Math.sin(elapsed * 2.8 + npc.phase) * 0.22;
+        npc.rig.rightArm.rotation.x = -0.72 + Math.sin(elapsed * 2.8 + npc.phase + Math.PI) * 0.22;
+        npc.rig.leftArm.rotation.z = -0.12;
+        npc.rig.rightArm.rotation.z = 0.12;
+        npc.rig.bodyPivot.position.y = Math.sin(elapsed * 2.8 + npc.phase) * 0.018;
+      } else {
+        npc.rig.root.position.copy(npc.home);
+        npc.rig.root.rotation.y = Math.sin(t * 0.35) * 0.18;
+        npc.rig.leftLeg.rotation.x = 0;
+        npc.rig.rightLeg.rotation.x = 0;
+        npc.rig.leftArm.rotation.x = -0.08;
+        npc.rig.rightArm.rotation.x = -0.08 + Math.sin(t) * 0.12;
+        npc.rig.bodyPivot.position.y = Math.sin(t * 1.6) * 0.025;
+      }
+
+      npc.rig.headGroup.rotation.y = npc.activity === 'work'
+        ? Math.sin(t * 0.8) * 0.08
+        : Math.sin(t * 0.45) * 0.06;
+    }
+  }
+
+  private updateCollectibles(elapsed: number) {
+    for (let i = 0; i < this.collectibles.length; i++) {
+      const c = this.collectibles[i];
+      if (!c.mesh.visible) continue;
+      c.mesh.position.y = c.basePos.y + Math.sin(elapsed * 2.5 + i) * 0.14;
+      c.mesh.rotation.y = elapsed * 1.6 + i;
+    }
+  }
+
+  private updateAlexAndCamera(dt: number, elapsed: number) {
+    if (this.mode === 'panorama') {
+      // Alex strolls gently along the cobblestone path connecting all 3 districts
+      const t = elapsed * 0.22;
+      const targetX = Math.sin(t) * 19;
+      const dx = targetX - this.alexPos.x;
+      this.alexPos.x = targetX;
+      this.alexPos.z = 5.2 + Math.sin(elapsed * 0.5) * 0.35;
+      this.alexPos.y = this.groundHeightAt(this.alexPos.x, this.alexPos.z);
+      this.alexYaw = dx >= 0 ? Math.PI / 2 : -Math.PI / 2;
+      this.animateWalkRig(this.alexRig, 1.0, elapsed);
+
+      this.alexRig.root.position.copy(this.alexPos);
+      this.alexRig.root.rotation.y = this.alexYaw;
+
+      // Smooth cinematic pan across the 3 districts
+      const panX = Math.sin(elapsed * 0.13) * 14;
+      _camPosTarget.set(panX, 11.5, 22.5 + Math.cos(elapsed * 0.13) * 2.5);
+      _lookTarget.set(panX * 0.7, 2.2, -0.5);
+      this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camPosTarget.x, 2.2, dt);
+      this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camPosTarget.y, 2.2, dt);
+      this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _camPosTarget.z, 2.2, dt);
+      _camTarget.x = THREE.MathUtils.damp(_camTarget.x, _lookTarget.x, 2.2, dt);
+      _camTarget.y = THREE.MathUtils.damp(_camTarget.y, _lookTarget.y, 2.2, dt);
+      _camTarget.z = THREE.MathUtils.damp(_camTarget.z, _lookTarget.z, 2.2, dt);
+      this.camera.lookAt(_camTarget);
+      return;
+    }
+
+    if (this.mode === 'preview') {
+      // Close-up wardrobe customization preview framed beside the compact left panel
+      this.alexRig.root.position.set(0.5, 0, 5.2);
+      this.alexRig.root.rotation.y = this.previewYaw;
+      this.animateWalkRig(this.alexRig, 0, elapsed);
+
+      const isLandscape = this.camera.aspect >= 0.95;
+      const camX = isLandscape ? -0.55 : 0.5;
+      const camY = isLandscape ? 1.55 : 1.15;
+      const camZ = isLandscape ? 8.65 : 9.4;
+      const lookY = isLandscape ? 1.05 : 0.72;
+
+      _camPosTarget.set(camX, camY, camZ);
+      _lookTarget.set(camX, lookY, 5.2);
+      this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camPosTarget.x, 5.5, dt);
+      this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camPosTarget.y, 5.5, dt);
+      this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _camPosTarget.z, 5.5, dt);
+      _camTarget.x = THREE.MathUtils.damp(_camTarget.x, _lookTarget.x, 5.5, dt);
+      _camTarget.y = THREE.MathUtils.damp(_camTarget.y, _lookTarget.y, 5.5, dt);
+      _camTarget.z = THREE.MathUtils.damp(_camTarget.z, _lookTarget.z, 5.5, dt);
+      this.camera.lookAt(_camTarget);
+      return;
+    }
+
+    // GAMEPLAY MODE
+    let mx = this.touchMove.x;
+    let mz = this.touchMove.y;
+
+    const useWasd = this.controlScheme === 'wasd';
+    const up = useWasd ? this.heldKeys.has('KeyW') : this.heldKeys.has('ArrowUp');
+    const down = useWasd ? this.heldKeys.has('KeyS') : this.heldKeys.has('ArrowDown');
+    const left = useWasd ? this.heldKeys.has('KeyA') : this.heldKeys.has('ArrowLeft');
+    const right = useWasd ? this.heldKeys.has('KeyD') : this.heldKeys.has('ArrowRight');
+
+    if (up) mz -= 1;
+    if (down) mz += 1;
+    if (left) mx -= 1;
+    if (right) mx += 1;
+
+    const mag = Math.hypot(mx, mz);
+    if (mag > 0.05) {
+      mx /= Math.max(1, mag);
+      mz /= Math.max(1, mag);
+      const moveSpeed = 6.2;
+      const nextX = THREE.MathUtils.clamp(this.alexPos.x + mx * moveSpeed * dt, -26, 26);
+      const nextZ = THREE.MathUtils.clamp(this.alexPos.z + mz * moveSpeed * dt, -6, 13.5);
+
+      // Keep river impassable except via wooden arch bridge
+      const inRiverX = nextX > -11.4 && nextX < -7.0;
+      const onBridgeZ = nextZ > 3.5 && nextZ < 6.9;
+      if (!(inRiverX && !onBridgeZ)) {
+        this.alexPos.x = nextX;
+        this.alexPos.z = nextZ;
+      }
+      const targetYaw = Math.atan2(mx, mz);
+      let diff = targetYaw - this.alexYaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.alexYaw += diff * Math.min(1, dt * 12);
+    }
+
+    // Jump & gravity
+    if (this.jumpQueued && this.alexGrounded) {
+      this.alexVelY = 7.2;
+      this.alexGrounded = false;
+      soundEngine.playJump();
+    }
+    this.jumpQueued = false;
+
+    const groundY = this.groundHeightAt(this.alexPos.x, this.alexPos.z);
+    if (!this.alexGrounded || this.alexPos.y > groundY) {
+      this.alexVelY -= 19.5 * dt;
+      this.alexPos.y += this.alexVelY * dt;
+      if (this.alexPos.y <= groundY) {
+        this.alexPos.y = groundY;
+        this.alexVelY = 0;
+        this.alexGrounded = true;
+      }
+    } else {
+      this.alexPos.y = groundY;
+    }
+
+    this.alexRig.root.position.copy(this.alexPos);
+    this.alexRig.root.rotation.y = this.alexYaw;
+    this.animateWalkRig(this.alexRig, Math.min(1, mag), elapsed);
+
+    // Smooth third-person follow camera
+    _camPosTarget.set(
+      this.alexPos.x,
+      this.alexPos.y + 6.4,
+      this.alexPos.z + 10.8,
+    );
+    _lookTarget.set(this.alexPos.x, this.alexPos.y + 1.2, this.alexPos.z - 0.8);
+    const dampSpeed = 6.5 * this.cameraSensitivity;
+    this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camPosTarget.x, dampSpeed, dt);
+    this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camPosTarget.y, dampSpeed, dt);
+    this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _camPosTarget.z, dampSpeed, dt);
+    _camTarget.x = THREE.MathUtils.damp(_camTarget.x, _lookTarget.x, dampSpeed, dt);
+    _camTarget.y = THREE.MathUtils.damp(_camTarget.y, _lookTarget.y, dampSpeed, dt);
+    _camTarget.z = THREE.MathUtils.damp(_camTarget.z, _lookTarget.z, dampSpeed, dt);
+    this.camera.lookAt(_camTarget);
+
+    // Proximity check for NPCs and Collectibles
+    let bestTarget: ProximityTarget | null = null;
+    let bestDist = 3.2;
+
+    for (let i = 0; i < this.npcs.length; i++) {
+      const npc = this.npcs[i];
+      if (!npc.interactive) continue;
+      const dist = _dummy.position
+        .copy(npc.rig.root.position)
+        .distanceTo(this.alexPos);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestTarget = {
+          type: 'npc',
+          id: `npc-${npc.levelId}`,
+          label: `Bicara dengan ${npc.name}`,
+          levelId: npc.levelId,
+        };
+      }
+    }
+
+    for (let i = 0; i < this.collectibles.length; i++) {
+      const c = this.collectibles[i];
+      if (!c.mesh.visible) continue;
+      const dist = c.basePos.distanceTo(this.alexPos);
+      if (dist < 2.35 && dist < bestDist) {
+        bestDist = dist;
+        bestTarget = {
+          type: 'collectible',
+          id: c.id,
+          label: `Ambil ${c.name}`,
+          levelId: c.levelId,
+        };
+      }
+    }
+
+    if (
+      bestTarget?.id !== this.currentProximity?.id ||
+      bestTarget?.type !== this.currentProximity?.type
+    ) {
+      this.currentProximity = bestTarget;
+      this.callbacks.onProximityChange(bestTarget);
+    }
+
+    if (this.interactQueued && bestTarget) {
+      this.callbacks.onInteract(bestTarget);
+    }
+    this.interactQueued = false;
+  }
+
+  private animateWalkRig(rig: CharacterRig, speedNorm: number, elapsed: number) {
+    if (speedNorm > 0.08 && this.alexGrounded) {
+      const swing = Math.sin(elapsed * 9.5) * 0.55 * speedNorm;
+      rig.leftLeg.rotation.x = swing;
+      rig.rightLeg.rotation.x = -swing;
+      rig.leftArm.rotation.x = -swing * 0.85;
+      rig.rightArm.rotation.x = swing * 0.85;
+      rig.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 9.5)) * 0.06;
+    } else if (!this.alexGrounded) {
+      rig.leftLeg.rotation.x = -0.35;
+      rig.rightLeg.rotation.x = 0.25;
+      rig.leftArm.rotation.x = -0.7;
+      rig.rightArm.rotation.x = -0.7;
+      rig.bodyPivot.position.y = 0;
+    } else {
+      rig.leftLeg.rotation.x = 0;
+      rig.rightLeg.rotation.x = 0;
+      rig.leftArm.rotation.x = Math.sin(elapsed * 2) * 0.05;
+      rig.rightArm.rotation.x = -Math.sin(elapsed * 2) * 0.05;
+      rig.bodyPivot.position.y = Math.sin(elapsed * 2.2) * 0.025;
+    }
+  }
+
+  public dispose() {
+    this.disposed = true;
+    cancelAnimationFrame(this.frameId);
+    clearTimeout(this.frameId);
+    this.resizeObserver.disconnect();
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.onBlur);
+    const dom = this.renderer.domElement;
+    dom.removeEventListener('pointerdown', this.onPointerDown);
+    window.removeEventListener('pointermove', this.onPointerMove);
+    window.removeEventListener('pointerup', this.onPointerUp);
+
+    this.scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        obj.geometry.dispose();
+        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+        else obj.material.dispose();
+      }
+    });
+    Object.values(this.textures).forEach((t) => t.dispose());
+    this.renderer.dispose();
+    if (dom.parentElement === this.container) {
+      this.container.removeChild(dom);
+    }
+  }
+}

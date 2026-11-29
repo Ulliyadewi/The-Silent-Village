@@ -1,0 +1,678 @@
+import { useEffect, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  BookOpen,
+  CheckCircle2,
+  Coins,
+  HelpCircle,
+  Home,
+  Lightbulb,
+  MapPin,
+  MessageCircle,
+  Pause,
+  Play,
+  Settings,
+  Shirt,
+  Sparkles,
+} from 'lucide-react';
+import { BISINDO_ENTRIES } from '../game/bisindoData';
+import { LEVELS, WARDROBE_ITEMS, XP_REWARDS } from '../game/data';
+import {
+  EquippedLoadout,
+  GameSettings,
+  PlayerProgress,
+  WardrobeItem,
+  XpGainEvent,
+} from '../game/types';
+import { ProximityTarget } from '../game/VillageScene';
+import { XpBadge } from './XpBadge';
+import { BisindoSignViewer } from './BisindoSignViewer';
+import { BisindoDictionary } from './BisindoDictionary';
+import { WardrobeShop } from './WardrobeShop';
+import { SettingsScreen } from './SettingsScreen';
+import { soundEngine } from '../game/sound';
+
+type PauseSubView = 'menu' | 'dictionary' | 'wardrobe' | 'settings';
+
+interface GameplayHudProps {
+  levelId: number;
+  progress: PlayerProgress;
+  recentGains: XpGainEvent[];
+  proximity: ProximityTarget | null;
+  activeDialogueLevelId: number | null;
+  previewLoadout: EquippedLoadout;
+  onCloseDialogue: () => void;
+  onTriggerInteract: () => void;
+  onTriggerJump: () => void;
+  onTouchMove: (x: number, y: number) => void;
+  onLearnSign: (signId: string) => void;
+  onAwardXp: (amount: number, reason: string) => void;
+  onCompleteLevel: (levelId: number) => void;
+  onPauseModeChange: (pausedForPreview: boolean) => void;
+  onPreviewChange: (loadout: EquippedLoadout) => void;
+  onEquipItem: (item: WardrobeItem) => void;
+  onPurchaseItem: (item: WardrobeItem) => boolean;
+  onRotatePreview?: (deltaYaw: number) => void;
+  onUpdateSettings: (next: GameSettings) => void;
+  onResetProgress: () => void;
+  onMarkLearned: (id: string) => void;
+  onExitToAdventure: () => void;
+  onExitToMenu: () => void;
+}
+
+export function GameplayHud({
+  levelId,
+  progress,
+  recentGains,
+  proximity,
+  activeDialogueLevelId,
+  previewLoadout,
+  onCloseDialogue,
+  onTriggerInteract,
+  onTriggerJump,
+  onTouchMove,
+  onLearnSign,
+  onAwardXp,
+  onCompleteLevel,
+  onPauseModeChange,
+  onPreviewChange,
+  onEquipItem,
+  onPurchaseItem,
+  onRotatePreview,
+  onUpdateSettings,
+  onResetProgress,
+  onMarkLearned,
+  onExitToAdventure,
+  onExitToMenu,
+}: GameplayHudProps) {
+  const [paused, setPaused] = useState(false);
+  const [pauseSubView, setPauseSubView] = useState<PauseSubView>('menu');
+
+  // NPC Dialogue & Quiz state
+  const [dialogStep, setDialogStep] = useState<'learn' | 'quiz' | 'done'>('learn');
+  const [signIdx, setSignIdx] = useState(0);
+  const [quizIdx, setQuizIdx] = useState(0);
+  const [usedHint, setUsedHint] = useState(false);
+  const [quizFeedback, setQuizFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const level = LEVELS.find((l) => l.id === levelId) || LEVELS[0];
+  const dialogLevel = activeDialogueLevelId
+    ? LEVELS.find((l) => l.id === activeDialogueLevelId) || level
+    : null;
+
+  const foundCount = level.collectibles.filter((c) =>
+    progress.foundCollectibles.includes(c.id),
+  ).length;
+  const isLevelCompleted = progress.completedLevels.includes(level.id);
+
+  // Reset dialogue state when opened
+  useEffect(() => {
+    if (activeDialogueLevelId !== null) {
+      setDialogStep('learn');
+      setSignIdx(0);
+      setQuizIdx(0);
+      setUsedHint(false);
+      setQuizFeedback(null);
+    }
+  }, [activeDialogueLevelId]);
+
+  // Esc key toggles Pause Menu
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        soundEngine.playClick();
+        if (activeDialogueLevelId !== null) {
+          onCloseDialogue();
+        } else if (paused && pauseSubView !== 'menu') {
+          setPauseSubView('menu');
+          onPauseModeChange(false);
+        } else {
+          setPaused((prev) => {
+            const next = !prev;
+            if (!next) {
+              setPauseSubView('menu');
+              onPauseModeChange(false);
+            }
+            return next;
+          });
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeDialogueLevelId, paused, pauseSubView, onCloseDialogue, onPauseModeChange]);
+
+  const taughtSigns = dialogLevel
+    ? dialogLevel.taughtSignIds
+        .map((id) => BISINDO_ENTRIES.find((e) => e.id === id))
+        .filter((e): e is NonNullable<typeof e> => Boolean(e))
+    : [];
+
+  const currentSign = taughtSigns[signIdx];
+  const currentQuiz = dialogLevel?.quizzes[quizIdx];
+
+  const handleSelectAnswer = (optIndex: number) => {
+    if (!currentQuiz || !dialogLevel || quizFeedback?.ok) return;
+    if (optIndex === currentQuiz.correctIndex) {
+      const gained = usedHint ? XP_REWARDS.QUIZ_CORRECT_HINT : XP_REWARDS.QUIZ_CORRECT;
+      onAwardXp(gained, usedHint ? 'Kuis Benar (Petunjuk)' : 'Kuis Benar');
+      soundEngine.playSuccess();
+      setQuizFeedback({
+        ok: true,
+        text: `Tepat sekali! Anda memperoleh +${gained} XP.`,
+      });
+
+      window.setTimeout(() => {
+        if (quizIdx + 1 < dialogLevel.quizzes.length) {
+          setQuizIdx((q) => q + 1);
+          setUsedHint(false);
+          setQuizFeedback(null);
+        } else {
+          onCompleteLevel(dialogLevel.id);
+          setDialogStep('done');
+        }
+      }, 950);
+    } else {
+      soundEngine.playError();
+      setQuizFeedback({
+        ok: false,
+        text: 'Belum tepat. Coba perhatikan kembali gerakan isyarat atau gunakan petunjuk.',
+      });
+    }
+  };
+
+  // Pause Subviews (Kamus, Kustomisasi Alex, Pengaturan)
+  if (paused && pauseSubView === 'dictionary') {
+    return (
+      <BisindoDictionary
+        learnedSigns={progress.learnedSigns}
+        onMarkLearned={onMarkLearned}
+        onBack={() => {
+          setPauseSubView('menu');
+        }}
+        backLabel="Kembali ke Jeda"
+      />
+    );
+  }
+
+  if (paused && pauseSubView === 'wardrobe') {
+    return (
+      <WardrobeShop
+        progress={progress}
+        recentGains={recentGains}
+        previewLoadout={previewLoadout}
+        onPreviewChange={onPreviewChange}
+        onEquipItem={onEquipItem}
+        onPurchaseItem={onPurchaseItem}
+        onRotatePreview={onRotatePreview}
+        onBack={() => {
+          onPauseModeChange(false);
+          setPauseSubView('menu');
+        }}
+        backLabel="Kembali ke Jeda"
+      />
+    );
+  }
+
+  if (paused && pauseSubView === 'settings') {
+    return (
+      <SettingsScreen
+        settings={progress.settings}
+        onUpdateSettings={onUpdateSettings}
+        onResetProgress={onResetProgress}
+        onBack={() => {
+          setPauseSubView('menu');
+        }}
+        backLabel="Kembali ke Jeda"
+      />
+    );
+  }
+
+  return (
+    <div className="relative z-10 w-full h-full flex flex-col justify-between p-4 md:p-6 pointer-events-none select-none">
+      {/* Top HUD Bar */}
+      <div className="flex items-start justify-between gap-3">
+        {/* Top-Left Compact Cream Pixel Mission Box */}
+        <div className="pixel-box-tight px-4 py-2.5 max-w-xs pointer-events-auto space-y-1">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#8f4a07]">
+            <MapPin className="w-3.5 h-3.5" />
+            <span>{level.title}</span>
+          </div>
+          <div className="text-xs font-bold text-[#24170f] leading-snug">
+            {level.missionTitle}
+          </div>
+          <div className="flex items-center gap-2 text-[11px] text-[#593f2b] font-bold font-mono-tabular">
+            <span>
+              Benda: {foundCount}/{level.collectibles.length}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className={isLevelCompleted ? 'text-[#1d6b42]' : ''}>
+              {isLevelCompleted ? 'Misi Selesai' : `Temui ${level.npcName}`}
+            </span>
+          </div>
+        </div>
+
+        {/* Top-Right XP + Pause */}
+        <div className="flex items-center gap-2.5 pointer-events-auto">
+          <XpBadge xp={progress.xp} recentGains={recentGains} />
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              setPaused(true);
+              setPauseSubView('menu');
+            }}
+            className="pixel-btn-cream inline-flex items-center gap-2 px-3.5 py-2.5 text-xs font-bold cursor-pointer whitespace-nowrap"
+          >
+            <Pause className="w-4 h-4 text-[#8f4a07]" />
+            <span className="hidden sm:inline">Jeda (Esc)</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Bottom Interaction Prompt + Touch Controls + Control Hint */}
+      <div className="flex items-end justify-between gap-4">
+        {/* Touch D-Pad (visible on small/touch viewports) */}
+        <div className="md:hidden grid grid-cols-3 gap-1 w-28 h-28 pointer-events-auto">
+          <div />
+          <button
+            type="button"
+            onPointerDown={() => onTouchMove(0, -1)}
+            onPointerUp={() => onTouchMove(0, 0)}
+            onPointerLeave={() => onTouchMove(0, 0)}
+            className="pixel-btn-cream flex items-center justify-center"
+            aria-label="Maju"
+          >
+            <ArrowUp className="w-4 h-4" />
+          </button>
+          <div />
+          <button
+            type="button"
+            onPointerDown={() => onTouchMove(-1, 0)}
+            onPointerUp={() => onTouchMove(0, 0)}
+            onPointerLeave={() => onTouchMove(0, 0)}
+            className="pixel-btn-cream flex items-center justify-center"
+            aria-label="Kiri"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div />
+          <button
+            type="button"
+            onPointerDown={() => onTouchMove(1, 0)}
+            onPointerUp={() => onTouchMove(0, 0)}
+            onPointerLeave={() => onTouchMove(0, 0)}
+            className="pixel-btn-cream flex items-center justify-center"
+            aria-label="Kanan"
+          >
+            <ArrowRight className="w-4 h-4" />
+          </button>
+          <div />
+          <button
+            type="button"
+            onPointerDown={() => onTouchMove(0, 1)}
+            onPointerUp={() => onTouchMove(0, 0)}
+            onPointerLeave={() => onTouchMove(0, 0)}
+            className="pixel-btn-cream flex items-center justify-center"
+            aria-label="Mundur"
+          >
+            <ArrowDown className="w-4 h-4" />
+          </button>
+          <div />
+        </div>
+
+        {/* Center Contextual Interaction Prompt + Flat Pixel Hint Line */}
+        <div className="mx-auto flex flex-col items-center gap-2">
+          {proximity && !activeDialogueLevelId && !paused && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onTriggerInteract();
+              }}
+              className="pointer-events-auto pixel-btn-primary inline-flex items-center gap-2.5 px-5 py-2.5 font-bold text-sm cursor-pointer whitespace-nowrap"
+            >
+              <MessageCircle className="w-4 h-4" />
+              [E] {proximity.label}
+            </button>
+          )}
+          <div className="hidden md:block pixel-box-tight px-3.5 py-1.5 text-[11px] font-bold text-[#3a2619]">
+            {progress.settings.controlScheme === 'wasd' ? 'WASD' : 'Panah'} Gerak · Spasi Lompat · E Interaksi · Esc Jeda
+          </div>
+        </div>
+
+        {/* Mobile Action Buttons */}
+        <div className="md:hidden flex flex-col gap-2 pointer-events-auto">
+          {proximity && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onTriggerInteract();
+              }}
+              className="pixel-btn-primary px-4 py-3 font-bold text-xs"
+            >
+              Interaksi
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onTriggerJump}
+            className="pixel-btn-cream px-4 py-3 text-xs font-bold"
+          >
+            Lompat
+          </button>
+        </div>
+      </div>
+
+      {/* NPC Dialogue, BISINDO Lesson & Quiz Modal */}
+      {dialogLevel && (
+        <div className="fixed inset-0 z-40 bg-black/65 flex items-center justify-center p-4 pointer-events-auto">
+          <div className="max-w-2xl w-full pixel-box p-5 md:p-6 space-y-4 max-h-[90vh] overflow-y-auto custom-scroll">
+            <div className="flex items-start justify-between gap-3 pb-3 border-b-2 border-[#c9b07e]">
+              <div>
+                <div className="text-xs font-bold text-[#8f4a07]">
+                  {dialogLevel.npcName} · {dialogLevel.npcRole}
+                </div>
+                <h2 className="font-display text-sm md:text-base text-[#24170f] mt-1">
+                  {dialogStep === 'learn'
+                    ? 'Pelajaran Bahasa Isyarat BISINDO'
+                    : dialogStep === 'quiz'
+                      ? `Kuis BISINDO (${quizIdx + 1}/${dialogLevel.quizzes.length})`
+                      : 'Misi Wilayah Selesai!'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onCloseDialogue();
+                }}
+                className="pixel-btn-cream px-3 py-1.5 text-xs font-bold cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+
+            {dialogStep === 'learn' && currentSign && (
+              <div className="space-y-4">
+                <p className="text-xs md:text-sm text-[#24170f] pixel-box-inner p-3.5 leading-relaxed font-semibold">
+                  &ldquo;{dialogLevel.npcGreeting}&rdquo;
+                </p>
+
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-[#8f4a07]">
+                    Kosakata {signIdx + 1} dari {taughtSigns.length}: {currentSign.word} ({currentSign.english})
+                  </span>
+                  <span className="font-semibold text-[#593f2b]">{currentSign.category}</span>
+                </div>
+
+                <BisindoSignViewer entry={currentSign} compact />
+
+                <div className="text-xs text-[#4a3323] font-medium">
+                  <strong className="text-[#24170f]">Arti:</strong> {currentSign.meaning}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                  <button
+                    type="button"
+                    disabled={signIdx === 0}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setSignIdx((i) => Math.max(0, i - 1));
+                    }}
+                    className="pixel-btn-cream px-4 py-2 text-xs font-bold disabled:opacity-45 cursor-pointer"
+                  >
+                    Sebelumnya
+                  </button>
+
+                  {signIdx + 1 < taughtSigns.length ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onLearnSign(currentSign.id);
+                        setSignIdx((i) => i + 1);
+                      }}
+                      className="pixel-btn-primary px-5 py-2.5 text-xs font-bold cursor-pointer"
+                    >
+                      Pelajari Kata Berikutnya
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onLearnSign(currentSign.id);
+                        setDialogStep('quiz');
+                      }}
+                      className="pixel-btn-primary px-5 py-2.5 text-xs font-bold cursor-pointer"
+                    >
+                      Lanjut ke Kuis BISINDO (+100 XP)
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {dialogStep === 'quiz' && currentQuiz && (
+              <div className="space-y-4">
+                <p className="text-sm font-bold text-[#24170f] leading-relaxed">
+                  {currentQuiz.prompt}
+                </p>
+
+                {usedHint && (
+                  <div className="bg-[#fff5d6] border-2 border-[#8f4a07] p-3 text-xs font-bold text-[#6e3a0a] flex items-start gap-2">
+                    <Lightbulb className="w-4 h-4 shrink-0 mt-0.5 text-[#8f4a07]" />
+                    <span>Petunjuk: {currentQuiz.hint}</span>
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-2.5">
+                  {currentQuiz.options.map((opt, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => handleSelectAnswer(idx)}
+                      className="pixel-btn-cream w-full text-left px-4 py-3 text-xs md:text-sm font-bold cursor-pointer"
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+
+                {quizFeedback && (
+                  <div
+                    className={`px-4 py-2.5 border-2 border-[#2b1d14] text-xs font-bold ${
+                      quizFeedback.ok
+                        ? 'bg-[#d1e7dd] text-[#0f5132]'
+                        : 'bg-[#f8d7da] text-[#842029]'
+                    }`}
+                  >
+                    {quizFeedback.text}
+                  </div>
+                )}
+
+                {!usedHint && !quizFeedback?.ok && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setUsedHint(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#8f4a07] hover:underline cursor-pointer"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5" />
+                    Gunakan Petunjuk (Hadiah menjadi +50 XP)
+                  </button>
+                )}
+              </div>
+            )}
+
+            {dialogStep === 'done' && (
+              <div className="space-y-4 text-center py-2">
+                <div className="w-12 h-12 bg-[#3f915c] pixel-icon-frame text-[#fffaf0] flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-display text-base text-[#24170f]">
+                    Selamat, Alex!
+                  </h3>
+                  <p className="text-xs font-medium text-[#4a3323] max-w-md mx-auto leading-relaxed">
+                    Anda telah menguasai materi BISINDO di {dialogLevel.regionName}.
+                  </p>
+                </div>
+
+                <div className="pixel-box-inner p-4 text-xs space-y-2 max-w-sm mx-auto">
+                  <div className="flex justify-between">
+                    <span className="font-semibold text-[#593f2b]">Bonus Misi Selesai</span>
+                    <span className="font-mono-tabular font-bold text-[#8f4a07]">
+                      +{XP_REWARDS.MISSION_COMPLETE} XP
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="font-semibold text-[#593f2b]">Bonus Penyelesaian Level</span>
+                    <span className="font-mono-tabular font-bold text-[#8f4a07]">
+                      +{XP_REWARDS.LEVEL_COMPLETE} XP
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t-2 border-[#c9b07e]">
+                    <span className="font-semibold text-[#593f2b]">Hadiah Item Khusus</span>
+                    <span className="inline-flex items-center gap-1 font-bold text-[#1d6b42]">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      {WARDROBE_ITEMS.find((i) => i.id === dialogLevel.rewardItemId)?.name}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap justify-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onCloseDialogue();
+                    }}
+                    className="pixel-btn-cream px-5 py-2.5 text-xs font-bold cursor-pointer"
+                  >
+                    Lanjut Jelajahi Desa
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onCloseDialogue();
+                      onExitToAdventure();
+                    }}
+                    className="pixel-btn-primary px-5 py-2.5 text-xs font-bold cursor-pointer"
+                  >
+                    Pilih Wilayah Berikutnya
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Pause Menu Modal */}
+      {paused && pauseSubView === 'menu' && (
+        <div className="fixed inset-0 z-40 bg-black/65 flex items-center justify-center p-4 pointer-events-auto">
+          <div className="max-w-md w-full pixel-box p-6 space-y-5">
+            <div className="flex items-center justify-between border-b-2 border-[#c9b07e] pb-3">
+              <div>
+                <div className="text-xs font-bold text-[#8f4a07]">Menu Jeda</div>
+                <h2 className="font-display text-sm text-[#24170f] mt-1">
+                  {level.title}
+                </h2>
+              </div>
+              <div className="inline-flex items-center gap-1.5 text-xs font-mono-tabular font-bold text-[#8f4a07]">
+                <Coins className="w-4 h-4" />
+                {progress.xp} XP
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setPaused(false);
+                }}
+                className="pixel-btn-primary w-full py-3 px-4 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Play className="w-4 h-4" />
+                Lanjutkan Bermain
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onPauseModeChange(true);
+                  setPauseSubView('wardrobe');
+                }}
+                className="pixel-btn-cream w-full py-2.5 px-4 text-xs font-bold flex items-center gap-3 cursor-pointer"
+              >
+                <Shirt className="w-4 h-4 text-[#8f4a07]" />
+                Item &amp; Kustomisasi Alex
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setPauseSubView('dictionary');
+                }}
+                className="pixel-btn-cream w-full py-2.5 px-4 text-xs font-bold flex items-center gap-3 cursor-pointer"
+              >
+                <BookOpen className="w-4 h-4 text-[#8f4a07]" />
+                Kamus BISINDO
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setPauseSubView('settings');
+                }}
+                className="pixel-btn-cream w-full py-2.5 px-4 text-xs font-bold flex items-center gap-3 cursor-pointer"
+              >
+                <Settings className="w-4 h-4 text-[#8f4a07]" />
+                Pengaturan
+              </button>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-2 border-t-2 border-[#c9b07e]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setPaused(false);
+                    onExitToAdventure();
+                  }}
+                  className="pixel-btn-cream py-2.5 px-3 text-xs font-bold cursor-pointer"
+                >
+                  Pilih Wilayah
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setPaused(false);
+                    onExitToMenu();
+                  }}
+                  className="pixel-btn-cream py-2.5 px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Home className="w-3.5 h-3.5" />
+                  Menu Utama
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

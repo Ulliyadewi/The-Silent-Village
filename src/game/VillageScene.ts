@@ -98,6 +98,8 @@ export class VillageSceneController {
   private foundCollectibleIds = new Set<string>();
   private staticColliders: { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number }[] = [];
   private currentMusicRegion: 'jawa' | 'minang' | 'bali' | null = null;
+  private signGestureRemaining = 0;
+  private signGestureSeed = 0;
 
   private resizeObserver: ResizeObserver;
 
@@ -679,6 +681,11 @@ export class VillageSceneController {
     this.interactQueued = true;
   }
 
+  public triggerSignGesture(levelId: number) {
+    this.signGestureRemaining = 2.4;
+    this.signGestureSeed = levelId * 1.7;
+  }
+
   public groundHeightAt(x: number, z: number): number {
     // Bridge arch height when crossing river around x = -9.2, z in [3.4, 7.0]
     if (x > -12.1 && x < -6.3 && z > 3.2 && z < 7.2) {
@@ -1024,6 +1031,16 @@ export class VillageSceneController {
     this.alexRig.root.position.copy(this.alexPos);
     this.alexRig.root.rotation.y = this.alexYaw;
     this.animateWalkRig(this.alexRig, Math.min(1, mag), elapsed);
+    if (this.signGestureRemaining > 0) {
+      this.signGestureRemaining = Math.max(0, this.signGestureRemaining - dt);
+      const gestureTime = 2.4 - this.signGestureRemaining;
+      const beat = Math.sin(gestureTime * 8 + this.signGestureSeed);
+      // A short two-handed signing gesture: hands rise to chest level and alternate clearly.
+      this.alexRig.leftArm.rotation.x = -1.05 + beat * 0.24;
+      this.alexRig.rightArm.rotation.x = -1.05 - beat * 0.24;
+      this.alexRig.leftArm.rotation.z = -0.18 - Math.cos(gestureTime * 5) * 0.12;
+      this.alexRig.rightArm.rotation.z = 0.18 + Math.cos(gestureTime * 5) * 0.12;
+    }
 
     // Smooth third-person follow camera
     _camPosTarget.set(

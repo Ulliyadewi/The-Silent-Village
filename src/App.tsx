@@ -77,6 +77,7 @@ export default function App() {
     (target: ProximityTarget) => {
       if (target.type === 'npc') {
         soundEngine.playClick();
+        sceneRef.current?.triggerSignGesture(target.levelId);
         setActiveDialogueLevelId(target.levelId);
         setActiveNpcName(target.npcName || null);
       } else if (target.type === 'collectible') {

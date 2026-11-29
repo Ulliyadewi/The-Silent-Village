@@ -61,10 +61,19 @@ class SoundEngine {
   }
 
   private fadeAudio(audio: HTMLAudioElement, target: number, seconds: number, onDone?: () => void) {
-    const start = audio.volume; const steps = 24; let step = 0;
+    const start = audio.volume;
+    const steps = Math.max(48, Math.round(seconds * 30));
+    let step = 0;
     const timer = window.setInterval(() => {
-      step++; audio.volume = Math.max(0, Math.min(1, start + (target - start) * step / steps));
-      if (step >= steps) { window.clearInterval(timer); if (onDone) onDone(); }
+      step++;
+      // Smoothstep easing avoids an abrupt perceived volume jump at either end.
+      const t = Math.min(1, step / steps);
+      const eased = t * t * (3 - 2 * t);
+      audio.volume = Math.max(0, Math.min(1, start + (target - start) * eased));
+      if (step >= steps) {
+        window.clearInterval(timer);
+        if (onDone) onDone();
+      }
     }, seconds * 1000 / steps);
   }
 
@@ -79,13 +88,13 @@ class SoundEngine {
     }
     const next = new Audio(nextUrl); next.loop = true; next.preload = 'auto'; next.volume = 0;
     // Slower tempo and softer level for the calm Nagari ambience.
-    if (region === 'minang') next.playbackRate = 0.86;
+    if (region === 'minang') next.playbackRate = 1;
     this.outgoingAudio = this.musicAudio;
     this.musicAudio = next;
     next.addEventListener('error', () => { if(this.musicAudio===next){this.musicAudio=this.outgoingAudio;this.outgoingAudio=null;} }, {once:true});
     next.play().then(() => {
-      this.fadeAudio(next, this.musicVol * (region === 'minang' ? 0.72 : 1), 2.4);
-      if (this.outgoingAudio) this.fadeAudio(this.outgoingAudio, 0, 2.4, () => { this.outgoingAudio?.pause(); this.outgoingAudio = null; });
+      this.fadeAudio(next, this.musicVol * (region === 'minang' ? 0.68 : 1), region === 'minang' ? 5.5 : 4.0);
+      if (this.outgoingAudio) this.fadeAudio(this.outgoingAudio, 0, region === 'minang' ? 5.5 : 4.0, () => { this.outgoingAudio?.pause(); this.outgoingAudio = null; });
       this.isMusicPlaying = true;
     }).catch(() => { if(this.musicAudio===next)this.musicAudio = this.outgoingAudio; this.outgoingAudio = null; this.isMusicPlaying=!!this.musicAudio; });
   }

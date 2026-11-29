@@ -36,6 +36,7 @@ export default function App() {
   const [activeDialogueLevelId, setActiveDialogueLevelId] = useState<number | null>(
     null,
   );
+  const [activeNpcName, setActiveNpcName] = useState<string | null>(null);
   const [pausedForPreview, setPausedForPreview] = useState(false);
 
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
@@ -77,6 +78,7 @@ export default function App() {
       if (target.type === 'npc') {
         soundEngine.playClick();
         setActiveDialogueLevelId(target.levelId);
+        setActiveNpcName(target.npcName || null);
       } else if (target.type === 'collectible') {
         const current = progressRef.current;
         if (!current.foundCollectibles.includes(target.id)) {
@@ -330,8 +332,9 @@ export default function App() {
           recentGains={recentGains}
           proximity={proximity}
           activeDialogueLevelId={activeDialogueLevelId}
+          activeNpcName={activeNpcName}
           previewLoadout={previewLoadout}
-          onCloseDialogue={() => setActiveDialogueLevelId(null)}
+          onCloseDialogue={() => { setActiveDialogueLevelId(null); setActiveNpcName(null); }}
           onTriggerInteract={() => sceneRef.current?.triggerInteract()}
           onTriggerJump={() => sceneRef.current?.triggerJump()}
           onTouchMove={(x, y) => sceneRef.current?.setTouchMove(x, y)}

@@ -96,6 +96,8 @@ export class VillageSceneController {
   private currentProximity: ProximityTarget | null = null;
   private callbacks: VillageSceneCallbacks;
   private foundCollectibleIds = new Set<string>();
+  private staticColliders: { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number }[] = [];
+  private currentMusicRegion: 'jawa' | 'minang' | 'bali' | null = null;
 
   private resizeObserver: ResizeObserver;
 
@@ -318,14 +320,17 @@ export class VillageSceneController {
     const jawa = buildJawaDistrict(this.textures);
     jawa.position.set(-18.5, 0, -2.5);
     this.scene.add(jawa);
+    this.registerStaticColliders(jawa);
 
     const minang = buildMinangDistrict(this.textures);
     minang.position.set(0.5, 0, -2.5);
     this.scene.add(minang);
+    this.registerStaticColliders(minang);
 
     const bali = buildBaliDistrict(this.textures);
     bali.position.set(18.5, 0, -2.5);
     this.scene.add(bali);
+    this.registerStaticColliders(bali);
   }
 
   private buildActors() {
@@ -348,7 +353,7 @@ export class VillageSceneController {
     this.scene.add(joko.root);
     this.npcs.push({ levelId: 1, name: 'Pak Joko', rig: joko, home: jokoHome, phase: 0.2, activity: 'walk', wanderRadius: 1.15, interactive: true, gender: 'male' });
 
-    const sari = buildCharacterRig(this.textures.contactShadow, 0xe4b68c, 0x1e1818);
+    const sari = buildCharacterRig(this.textures.contactShadow, 0xe4b68c, 0x1e1818, 0xe9dcc9, 0x4a3d33, 'female');
     applyAlexLoadout(sari, {
       top: 'top-kaos-petualang',
       bottom: 'bot-celana-kain',
@@ -513,6 +518,7 @@ export class VillageSceneController {
 
       tree.add(trunk, crown);
       this.scene.add(tree);
+      this.registerStaticColliders(tree);
       this.foliageGroups.push({ group: crown, phase: idx * 0.9 });
     });
 
@@ -578,6 +584,33 @@ export class VillageSceneController {
     });
     this.fireflies = new THREE.Points(ffGeo, ffMat);
     this.scene.add(this.fireflies);
+  }
+
+  private registerStaticColliders(root: THREE.Object3D) {
+    root.updateMatrixWorld(true);
+    root.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const bounds = new THREE.Box3().setFromObject(obj);
+      const size = bounds.getSize(new THREE.Vector3());
+      // Ignore ground-like planes, very large scenery slabs, and high roof surfaces.
+      if (size.y < 0.12 || size.x > 8.5 || size.z > 8.5 || bounds.min.y > 2.35) return;
+      this.staticColliders.push({
+        minX: bounds.min.x, maxX: bounds.max.x,
+        minZ: bounds.min.z, maxZ: bounds.max.z,
+        minY: bounds.min.y, maxY: bounds.max.y,
+      });
+    });
+  }
+
+  private isBlockedAt(x: number, z: number) {
+    const playerRadius = 0.42;
+    const playerHeight = 1.72;
+    return this.staticColliders.some((box) =>
+      box.minY < this.alexPos.y + playerHeight &&
+      box.maxY > this.alexPos.y + 0.05 &&
+      x + playerRadius > box.minX && x - playerRadius < box.maxX &&
+      z + playerRadius > box.minZ && z - playerRadius < box.maxZ
+    );
   }
 
   public setMode(mode: SceneMode, levelId?: number) {
@@ -942,15 +975,29 @@ export class VillageSceneController {
       // Keep river impassable except via wooden arch bridge
       const inRiverX = nextX > -11.4 && nextX < -7.0;
       const onBridgeZ = nextZ > 3.5 && nextZ < 6.9;
-      if (!(inRiverX && !onBridgeZ)) {
+      if (!(inRiverX && !onBridgeZ) && !this.isBlockedAt(nextX, nextZ)) {
         this.alexPos.x = nextX;
         this.alexPos.z = nextZ;
+      } else {
+        // Axis-separated fallback keeps movement responsive along walls and props.
+        if (!(nextX > -11.4 && nextX < -7.0 && !onBridgeZ) && !this.isBlockedAt(nextX, this.alexPos.z)) {
+          this.alexPos.x = nextX;
+        }
+        if (!(this.alexPos.x > -11.4 && this.alexPos.x < -7.0 && !onBridgeZ) && !this.isBlockedAt(this.alexPos.x, nextZ)) {
+          this.alexPos.z = nextZ;
+        }
       }
       const targetYaw = Math.atan2(mx, mz);
       let diff = targetYaw - this.alexYaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       this.alexYaw += diff * Math.min(1, dt * 12);
+    }
+
+    const region = this.alexPos.x < -9 ? 'jawa' : this.alexPos.x > 9 ? 'bali' : 'minang';
+    if (region !== this.currentMusicRegion) {
+      this.currentMusicRegion = region;
+      soundEngine.setRegionalMusic(region);
     }
 
     // Jump & gravity

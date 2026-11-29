@@ -995,6 +995,157 @@ export function buildVillageAlleys(region: 'jawa' | 'minang' | 'bali', tex: Vill
     makeSign(gate,'KAMPUNG JAWA',0,2.2,.22);village.add(gate);
     return village;
   }
+  if (region === 'bali') {
+    // Level 3: a Balinese desa adat arranged as a walkable village plan.
+    // The east-west transit corridor at local z=7.7 stays completely clear.
+    const paving = new THREE.MeshStandardMaterial({ color: 0xb8aa91, roughness: 1 });
+    const darkStone = new THREE.MeshStandardMaterial({ color: 0x625b50, roughness: .96 });
+    const carvedStone = new THREE.MeshStandardMaterial({ color: 0x887766, roughness: .92 });
+    const terracotta = new THREE.MeshStandardMaterial({ color: 0xb96635, roughness: .9 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xd5a64b, metalness: .24, roughness: .55 });
+    const leaf = new THREE.MeshStandardMaterial({ color: 0x397c45, roughness: 1 });
+    const blossom = new THREE.MeshStandardMaterial({ color: 0xf0d9a1, roughness: .85 });
+    const addBox = (parent: THREE.Group, mat: THREE.Material, w:number,h:number,d:number,x:number,y:number,z:number) => {
+      const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+    };
+    const path = (x:number,z:number,w:number,d:number) => {
+      const m=new THREE.Mesh(new THREE.BoxGeometry(w,.065,d),paving);m.position.set(x,.04,z);m.receiveShadow=true;village.add(m);
+    };
+    // Walkable network: central banjar square, north-south lanes and an eastern garden lane.
+    path(0,-1,15,2.1); path(-7,-9,2.0,16); path(7,-9,2.0,16);
+    path(0,-17,17,1.8); path(0,15,17,1.8); path(-13,-1,2,16); path(13,-1,2,16);
+    path(0,4.2,2.0,7.0); // short spur from the clear east-west travel road
+    path(0,11,2.0,7.0);
+    const sign = (parent:THREE.Group,label:string,x:number,y:number,z:number,w=3.0) => {
+      addBox(parent,darkStone,w,.48,.12,x,y,z);
+      const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+      const ctx=canvas.getContext('2d');
+      if(ctx){ctx.fillStyle='#49372a';ctx.fillRect(0,0,512,128);ctx.strokeStyle='#e3c27a';ctx.lineWidth=8;ctx.strokeRect(7,7,498,114);ctx.fillStyle='#fff0cf';ctx.font='bold 43px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,256,66);}
+      const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+      const face=new THREE.Mesh(new THREE.PlaneGeometry(w-.2,.36),new THREE.MeshBasicMaterial({map,transparent:true}));
+      face.position.set(x,y,z+.071);parent.add(face);
+    };
+    const meru=(parent:THREE.Group,x:number,z:number,tiers=5) => {
+      const base=new THREE.Mesh(new THREE.BoxGeometry(1.35,.65,1.35),carvedStone);base.position.set(x,.34,z);base.castShadow=true;parent.add(base);
+      for(let t=0;t<tiers;t++){
+        const tier=new THREE.Mesh(new THREE.ConeGeometry(1.0-t*.12,.32,4),new THREE.MeshStandardMaterial({color:0x292b2c,roughness:.95}));
+        tier.rotation.y=Math.PI/4;tier.position.set(x,.78+t*.37,z);tier.castShadow=true;parent.add(tier);
+      }
+    };
+    const civic = (label:string,x:number,z:number,w:number,d:number,kind:'bale'|'library'|'clinic'|'studio') => {
+      const g=new THREE.Group();g.position.set(x,0,z);
+      addBox(g,darkStone,w+.65,.25,d+.65,0,.13,0);
+      // Balinese open pavilion: carved corner pillars and a broad terracotta roof.
+      for(const px of [-w/2+.18,w/2-.18])for(const pz of [-d/2+.18,d/2-.18]){
+        const col=new THREE.Mesh(new THREE.BoxGeometry(.22,2.55,.22),wood);col.position.set(px,1.35,pz);col.castShadow=true;g.add(col);
+        addBox(g,gold,.32,.12,.32,px,2.65,pz);
+      }
+      if(kind==='clinic'){
+        addBox(g,plaster,w,2.1,.18,0,1.2,-d/2+.08);
+        addBox(g,terracotta,.65,.65,.16,0,2.35,d/2+.12);
+        addBox(g,blossom,.18,.82,.18,0,2.35,d/2+.22);addBox(g,blossom,.82,.18,.18,0,2.35,d/2+.22);
+      } else if(kind==='library'){
+        addBox(g,plaster,w,2.15,.18,0,1.2,-d/2+.08);
+        for(let row=0;row<2;row++)for(let col=0;col<3;col++)addBox(g,wood,.34,.55,.12,-.7+col*.7,.75+row*.58,d/2+.05);
+      } else if(kind==='studio'){
+        addBox(g,wood,2.5,.12,.3,0,.95,0);
+        for(let n=0;n<4;n++){const gong=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),gold);gong.scale.y=.38;gong.position.set(-.9+n*.6,1.25,0);g.add(gong);}
+      } else {
+        addBox(g,wood,2.4,.12,.55,0,.9,0);
+        for(let n=0;n<3;n++){const offering=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,.16,8),gold);offering.position.set(-.65+n*.65,.72,.75);g.add(offering);}
+      }
+      const roofMesh=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.78,1.55,4),roof);roofMesh.rotation.y=Math.PI/4;roofMesh.position.y=3.2;roofMesh.castShadow=true;g.add(roofMesh);
+      // Gold roof ridge ornaments.
+      for(const side of [-1,1]){const finial=new THREE.Mesh(new THREE.ConeGeometry(.16,.55,5),gold);finial.position.set(side*(w*.42),4.05,0);g.add(finial);}
+      sign(g,label,0,2.95,d/2+.2,Math.max(2.5,Math.min(4.0,label.length*.16)));
+      village.add(g);return g;
+    };
+    // Pura Desa at the heart of the compound, set back from the cross-region road.
+    const pura=new THREE.Group();pura.position.set(0,0,-12);
+    addBox(pura,darkStone,12,.35,9,0,.18,0);
+    addBox(pura,carvedStone,10,1.55,.35,0,.9,-4.35);
+    for(const x of [-4.0,0,4.0])meru(pura,x,-.8,x===0?7:5);
+    // Balinese split gate (candi bentar) at the north-facing courtyard entrance.
+    for(const x of [-2.1,2.1]){
+      const pillar=new THREE.Mesh(new THREE.ConeGeometry(.72,3.9,4),terracotta);pillar.position.set(x,1.95,4.8);pillar.scale.set(1,.95,.8);pura.add(pillar);
+      addBox(pura,gold,.9,.18,.85,x,3.75,4.8);
+    }
+    sign(pura,'PURA DESA',0,2.5,5.35,3.2);village.add(pura);
+    civic('Bale Banjar',-14,-13,5.0,4.2,'bale');
+    civic('Sanggar Seni',14,-13,5.0,4.2,'studio');
+    civic('Perpustakaan Desa',14,1,4.8,4.0,'library');
+    civic('Puskesmas Desa',14,17,4.8,4.0,'clinic');
+    civic('Rumah Warga',-14,3,4.4,4.0,'bale');
+    // Several separate household compounds, with courtyards and small shrines.
+    for(const [x,z,turn] of [[-23,-17,0],[-23,-3,1],[-23,13,0],[23,-19,1],[23,-3,0],[23,13,1]] as number[][]){
+      const home=new THREE.Group();home.position.set(x,0,z);
+      addBox(home,darkStone,5.0,.22,4.8,0,.11,0);
+      addBox(home,plaster,3.8,2.0,.18,0,1.05,-1.8);
+      for(const px of [-1.8,1.8]){const col=new THREE.Mesh(new THREE.BoxGeometry(.18,2.25,.18),wood);col.position.set(px,1.15,1.7);home.add(col);}
+      const hroof=new THREE.Mesh(new THREE.ConeGeometry(3.2,1.25,4),roof);hroof.rotation.y=Math.PI/4;hroof.position.y=2.9;home.add(hroof);
+      addBox(home,wood,1.0,1.5,.12,0,.8,-1.68);
+      meru(home,1.45,-.25,3);
+      // Small canang tray in each family courtyard.
+      const tray=new THREE.Mesh(new THREE.CylinderGeometry(.28,.34,.12,8),gold);tray.position.set(-1.35,.28,1.0);home.add(tray);
+      village.add(home);
+    }
+    // Pasar Desa with distinct produce counters and parasols; deliberately not a generic warung.
+    const market=new THREE.Group();market.position.set(-14,0,3);
+    addBox(market,darkStone,7,.2,4.5,0,.1,0);
+    for(let n=0;n<3;n++){
+      addBox(market,wood,1.7,.75,.5,-2.1+n*2.1,.65,-.7);
+      const parasol=new THREE.Mesh(new THREE.ConeGeometry(1.15,.65,8),new THREE.MeshStandardMaterial({color:[0xc84b32,0xe5b13c,0x477f62][n],roughness:.9}));
+      parasol.position.set(-2.1+n*2.1,1.65,1.15);market.add(parasol);
+      for(let j=0;j<3;j++){const fruit=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshStandardMaterial({color:[0xc84b32,0xdda83b,0x6f9b45][j],roughness:.8}));fruit.position.set(-2.55+n*2.1+j*.38,1.12,-.7);market.add(fruit);}
+    }
+    sign(market,'PASAR DESA',0,1.65,2.25,3.2);village.add(market);
+    // Pura courtyard stone lamps and carved boundary walls frame the sacred compound.
+    for(const [x,z] of [[-7,-17],[7,-17],[-7,-7],[7,-7]] as number[][]){
+      const lamp=new THREE.Group();lamp.position.set(x,0,z);
+      addBox(lamp,carvedStone,.55,.7,.55,0,.35,0);addBox(lamp,gold,.72,.12,.72,0,.78,0);
+      const flame=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshStandardMaterial({color:0xffbd55,emissive:0xff8a22,emissiveIntensity:.7}));flame.position.y=1.0;lamp.add(flame);village.add(lamp);
+    }
+    // Penjor, frangipani, palms, flowering shrubs and stone garden ornaments.
+    const addTree=(x:number,z:number,palm=false)=> {
+      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.14,.22,2.4,7),wood);trunk.position.set(x,1.2,z);trunk.castShadow=true;village.add(trunk);
+      if(palm){
+        for(let n=0;n<7;n++){const frond=new THREE.Mesh(new THREE.ConeGeometry(.22,2.8,5),leaf);frond.position.set(x+Math.cos(n*Math.PI/3.5)*1.05,2.55,z+Math.sin(n*Math.PI/3.5)*1.05);frond.rotation.z=Math.PI/2-Math.cos(n*Math.PI/3.5)*.55;frond.rotation.x=Math.sin(n*Math.PI/3.5)*.55;village.add(frond);}
+      } else {const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.15,1),leaf);crown.position.set(x,2.8,z);crown.scale.set(1.1,1,.95);village.add(crown);}
+    };
+    for(const [x,z] of [[-29,-22],[-29,1],[-29,19],[29,-22],[29,1],[29,19],[-9,22],[9,22]] as number[][])addTree(x,z,Math.abs(x)>25);
+    for(const x of [-20,-11,11,20]){
+      const pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.075,4.3,6),wood);pole.position.set(x,.2,22);pole.rotation.z=x<0?-.13:.13;village.add(pole);
+      const curl=new THREE.Mesh(new THREE.TorusGeometry(.42,.06,6,12,Math.PI),leaf);curl.position.set(x+(x<0?-.35:.35),3.9,22);curl.rotation.z=x<0?-.5:.5;village.add(curl);
+    }
+    for(const [x,z] of [[-10,-4],[10,-4],[-19,9],[19,9],[-8,20],[8,20]] as number[][]){
+      const bush=new THREE.Mesh(new THREE.IcosahedronGeometry(.58,1),leaf);bush.position.set(x,.45,z);bush.scale.set(1.3,.8,1);village.add(bush);
+      const flowers=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),blossom);flowers.position.set(x,.9,z);village.add(flowers);
+    }
+    // Stone-lined water channel and two small bridges on the far western edge, away from the transit road.
+    const waterMat=new THREE.MeshPhysicalMaterial({color:0x3b96b0,roughness:.2,clearcoat:.8});
+    const stream=new THREE.Mesh(new THREE.BoxGeometry(2.0,.12,35),waterMat);stream.position.set(-30,.04,-1);village.add(stream);
+    for(const z of [-10,8]){
+      const bridge=new THREE.Group();bridge.position.set(-30,0,z);
+      addBox(bridge,wood,3.2,.2,2.2,0,.45,0);
+      for(const x of [-1.35,1.35])addBox(bridge,wood,.12,.8,2.2,x,.82,0);
+      village.add(bridge);
+    }
+    // Stone fence encloses the adat compound but leaves the southern entrance and main east-west road open.
+    for(const x of [-28,-21,-14,-7,7,14,21,28]){
+      for(const z of [-22,24]){
+        addBox(village,carvedStone,.28,1.0,.28,x,.5,z);
+      }
+    }
+    // Southern entrance gate faces into the village; it is not placed across the regional travel lane.
+    const gate=new THREE.Group();gate.position.set(0,0,25);
+    for(const x of [-2.4,2.4]){
+      const pillar=new THREE.Mesh(new THREE.ConeGeometry(.72,3.8,4),carvedStone);pillar.position.set(x,1.9,0);pillar.scale.set(1,.95,.8);gate.add(pillar);
+      addBox(gate,gold,.85,.18,.7,x,3.7,0);
+    }
+    const lintel=new THREE.Mesh(new THREE.ConeGeometry(3.4,.8,4),terracotta);lintel.rotation.y=Math.PI/4;lintel.position.y=3.5;gate.add(lintel);
+    sign(gate,'DESA ADAT BALI',0,2.8,.42,4.0);village.add(gate);
+    return village;
+  }
   const path = (x: number, z: number, w: number, d: number) => {
     const p = new THREE.Mesh(new THREE.BoxGeometry(w, 0.055, d), road);
     p.position.set(x, 0.035, z); p.receiveShadow = true; village.add(p);

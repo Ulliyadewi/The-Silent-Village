@@ -84,6 +84,8 @@ export type HandPosePreset =
   | 'one-finger'
   | 'two-fingers'
   | 'three-fingers'
+  | 'four-fingers'
+  | 'five-fingers'
   | 'left-sweep'
   | 'right-sweep'
   | 'help-palm'

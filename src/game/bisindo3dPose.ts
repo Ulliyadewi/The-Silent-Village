@@ -95,6 +95,368 @@ export function sampleBisindoPose(preset: HandPosePreset, tNorm: number): FullSi
   let stepText = 'Posisi siap';
 
   switch (preset) {
+
+    case 'selamat-pagi': {
+      const swing = Math.sin(act * Math.PI * 4) * 0.28;
+      const target = arm({
+        sx: -0.52, sz: -0.34, ex: -1.9, ez: 0.08,
+        wx: 0, wy: Math.PI, wz: swing,
+        fingers: [0, 0, 0, 0, 0], spread: 0.78,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      headZ = swing * 0.08;
+      stepText = 'Angkat telapak kanan terbuka setinggi bahu, lalu lambaikan dua kali';
+      break;
+    }
+
+    case 'sampai-jumpa': {
+      const swing = Math.sin(act * Math.PI * 3) * 0.34;
+      const target = arm({
+        sx: -0.5, sz: -0.3, ex: -1.92, ez: 0.08,
+        wx: 0, wy: Math.PI, wz: swing,
+        fingers: [0, 0, 0, 0, 0], spread: 0.78,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      stepText = 'Buka telapak menghadap lawan bicara, lambaikan, lalu turunkan tangan';
+      break;
+    }
+
+    case 'kakak': {
+      const target = arm({
+        sx: -0.55, sz: -0.22, ex: -2.02, ez: 0.05,
+        wx: 0, wy: Math.PI,
+        fingers: [0.95, 0, 0.95, 0.95, 0.95], spread: 0.12,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      stepText = 'Telunjuk kanan tegak, empat jari lainnya ditekuk';
+      break;
+    }
+
+    case 'adik': {
+      const target = arm({
+        sx: -0.55, sz: -0.22, ex: -2.02, ez: 0.05,
+        wx: 0, wy: Math.PI,
+        fingers: [0.95, 0, 0, 0.95, 0.95], spread: 0.66,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      stepText = 'Telunjuk dan jari tengah terbuka membentuk V';
+      break;
+    }
+
+    case 'keluarga': {
+      const open = smooth(Math.max(0, (act - 0.62) / 0.38));
+      const targetR = arm({
+        sx: -0.9, sz: -0.2 - open * 0.22, ex: -1.7 + open * 0.25, ez: 0.55,
+        wx: 0, wy: Math.PI * 0.5, wz: 0.2,
+        fingers: [0, 0, 0, 0, 0], spread: 0.12,
+      });
+      const targetL = arm({
+        sx: -0.9, sz: 0.2 + open * 0.22, ex: -1.7 + open * 0.25, ez: -0.55,
+        wx: 0, wy: -Math.PI * 0.5, wz: -0.2,
+        fingers: [0, 0, 0, 0, 0], spread: 0.12,
+      });
+      right = lerpArm(REST_ARM, targetR, blend);
+      left = lerpArm(REST_ARM, targetL, blend);
+      stepText = act < 0.62 ? 'Dekatkan ujung jari kedua tangan di atas dada' : 'Buka kedua tangan ke arah luar';
+      break;
+    }
+
+    case 'berlari': {
+      const run = Math.sin(act * Math.PI * 6) * 0.18;
+      const target = arm({
+        sx: -0.62 + run, sz: -0.12, ex: -1.55 - run, ez: 0.18,
+        wx: 0, wy: Math.PI,
+        fingers: [0.95, 0, 0, 0.95, 0.95], spread: 0.62,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      stepText = 'Luruskan telunjuk dan tengah, gerakkan bergantian seperti langkah kaki';
+      break;
+    }
+
+    case 'membaca': {
+      const open = smooth(Math.min(1, act * 1.5));
+      const targetR = arm({
+        sx: -0.62, sz: 0.08 - open * 0.18, ex: -1.2, ez: 0.35,
+        wx: 0.1, wy: 0, wz: -Math.PI * 0.42 * (1 - open),
+        fingers: [0, 0, 0, 0, 0], spread: 0.12,
+      });
+      const targetL = arm({
+        sx: -0.62, sz: -0.08 + open * 0.18, ex: -1.2, ez: -0.35,
+        wx: 0.1, wy: 0, wz: Math.PI * 0.42 * (1 - open),
+        fingers: [0, 0, 0, 0, 0], spread: 0.12,
+      });
+      right = lerpArm(REST_ARM, targetR, blend);
+      left = lerpArm(REST_ARM, targetL, blend);
+      stepText = act < 0.4 ? 'Rapatkan kedua telapak seperti buku tertutup' : 'Buka kedua tangan seperti membuka halaman buku';
+      break;
+    }
+
+    case 'menulis': {
+      const stroke = Math.sin(act * Math.PI * 8) * 0.06;
+      const targetL = arm({
+        sx: -0.58, sz: -0.12, ex: -1.15, ez: -0.32,
+        wx: 0.1, wy: 0, fingers: [0, 0, 0, 0, 0], spread: 0.12,
+      });
+      const targetR = arm({
+        sx: -0.62, sz: 0.1 + stroke, ex: -1.35, ez: 0.3,
+        wx: -0.18, wy: 0.15, wz: stroke,
+        fingers: [0.55, 0.65, 0.65, 0.68, 0.7], spread: 0,
+      });
+      left = lerpArm(REST_ARM, targetL, blend);
+      right = lerpArm(REST_ARM, targetR, blend);
+      stepText = 'Telapak kiri menjadi alas, tangan kanan bergerak seperti menulis';
+      break;
+    }
+
+    case 'kursi': {
+      const dip = smooth(Math.max(0, Math.sin(act * Math.PI * 2))) * 0.12;
+      const targetR = arm({
+        sx: -0.52 + dip, sz: -0.08, ex: -1.25, ez: 0.22,
+        wx: 0, wy: 0, fingers: [0, 0, 0, 0, 0], spread: 0.25,
+      });
+      const targetL = arm({
+        sx: -0.52 + dip, sz: 0.08, ex: -1.25, ez: -0.22,
+        wx: 0, wy: 0, fingers: [0, 0, 0, 0, 0], spread: 0.25,
+      });
+      right = lerpArm(REST_ARM, targetR, blend);
+      left = lerpArm(REST_ARM, targetL, blend);
+      stepText = 'Kedua telapak menghadap ke bawah, turunkan sedikit secara bersamaan';
+      break;
+    }
+
+    case 'meja': {
+      const slide = Math.sin(act * Math.PI * 2) * 0.12;
+      const targetR = arm({
+        sx: -0.6, sz: -0.16 - slide, ex: -1.15, ez: 0.22,
+        wx: 0, wy: 0, fingers: [0, 0, 0, 0, 0], spread: 0.12,
+      });
+      const targetL = arm({
+        sx: -0.6, sz: 0.16 + slide, ex: -1.15, ez: -0.22,
+        wx: 0, wy: 0, fingers: [0, 0, 0, 0, 0], spread: 0.12,
+      });
+      right = lerpArm(REST_ARM, targetR, blend);
+      left = lerpArm(REST_ARM, targetL, blend);
+      stepText = 'Ratakan kedua telapak menghadap bawah, geser ke samping';
+      break;
+    }
+
+    case 'tas': {
+      const lift = smooth(Math.max(0, Math.sin(act * Math.PI)));
+      const targetR = arm({
+        sx: -0.45 - lift * 0.16, sz: -0.12, ex: -1.45 - lift * 0.18, ez: 0.18,
+        wx: 0.1, wy: 0, fingers: [0.35, 0.55, 0.55, 0.55, 0.55], spread: 0.12,
+      });
+      const targetL = arm({
+        sx: -0.45 - lift * 0.16, sz: 0.12, ex: -1.45 - lift * 0.18, ez: -0.18,
+        wx: 0.1, wy: 0, fingers: [0.35, 0.55, 0.55, 0.55, 0.55], spread: 0.12,
+      });
+      right = lerpArm(REST_ARM, targetR, blend);
+      left = lerpArm(REST_ARM, targetL, blend);
+      stepText = 'Pegang pegangan tas dengan kedua tangan, lalu angkat sedikit';
+      break;
+    }
+
+    case 'sekolah': {
+      const lift = smooth(Math.min(1, act * 1.5));
+      const targetL = arm({
+        sx: -0.58, sz: -0.1, ex: -1.15, ez: -0.32,
+        wx: 0.1, wy: 0, fingers: [0, 0, 0, 0, 0], spread: 0.12,
+      });
+      const targetR = arm({
+        sx: -0.62 - lift * 0.3, sz: 0.08, ex: -1.25 - lift * 0.65, ez: 0.32,
+        wx: -0.25, wy: 0.15, fingers: [0.55, 0.65, 0.65, 0.68, 0.7], spread: 0,
+      });
+      left = lerpArm(REST_ARM, targetL, blend);
+      right = lerpArm(REST_ARM, targetR, blend);
+      stepText = 'Tangan kiri terbuka sebagai alas, tangan kanan bergerak naik';
+      break;
+    }
+
+    case 'pasar': {
+      const trade = Math.sin(act * Math.PI * 4) * 0.12;
+      const targetR = arm({
+        sx: -0.6 - trade, sz: -0.12, ex: -1.25 + trade, ez: 0.22,
+        wx: 0, wy: 0, fingers: [0, 0, 0, 0, 0], spread: 0.3,
+      });
+      const targetL = arm({
+        sx: -0.6 + trade, sz: 0.12, ex: -1.25 - trade, ez: -0.22,
+        wx: 0, wy: 0, fingers: [0, 0, 0, 0, 0], spread: 0.3,
+      });
+      right = lerpArm(REST_ARM, targetR, blend);
+      left = lerpArm(REST_ARM, targetL, blend);
+      stepText = 'Gerakkan kedua telapak terbuka bergantian ke depan';
+      break;
+    }
+
+    case 'masjid': {
+      const targetR = arm({
+        sx: -0.9, sz: -0.2, ex: -1.7, ez: 0.55,
+        wx: 0, wy: Math.PI * 0.5, wz: 0.2,
+        fingers: [0, 0, 0, 0, 0], spread: 0.12,
+      });
+      const targetL = arm({
+        sx: -0.9, sz: 0.2, ex: -1.7, ez: -0.55,
+        wx: 0, wy: -Math.PI * 0.5, wz: -0.2,
+        fingers: [0, 0, 0, 0, 0], spread: 0.12,
+      });
+      right = lerpArm(REST_ARM, targetR, blend);
+      left = lerpArm(REST_ARM, targetL, blend);
+      stepText = 'Dekatkan ujung jari kedua tangan di atas membentuk puncak atap';
+      break;
+    }
+
+    case 'nasi': {
+      const feed = Math.max(0, Math.sin(act * Math.PI * 4));
+      const target = arm({
+        sx: -0.82, sz: 0.1, ex: -1.95, ez: 0.32,
+        wx: -0.32 - feed * 0.2, wy: 0.1,
+        fingers: [0.5, 0.55, 0.55, 0.58, 0.6], spread: 0,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      stepText = 'Rapatkan ujung jari, arahkan ke mulut, lalu ulangi dua kali';
+      break;
+    }
+
+    case 'buah': {
+      const lift = smooth(Math.max(0, Math.sin(act * Math.PI)));
+      const target = arm({
+        sx: -0.78, sz: 0.1, ex: -1.92, ez: 0.32,
+        wx: -0.25, wy: 0.1,
+        fingers: [0.48, 0.58, 0.58, 0.6, 0.62], spread: 0,
+      });
+      right = lerpArm(REST_ARM, target, blend * lift);
+      stepText = 'Bentuk jari seperti memegang potongan buah, dekatkan ke mulut';
+      break;
+    }
+
+    case 'teh': {
+      const tilt = smooth(Math.max(0, Math.sin(act * Math.PI)));
+      const target = arm({
+        sx: -0.8, sz: 0.1, ex: -1.82 - tilt * 0.22, ez: 0.34,
+        wx: -0.2, wy: -Math.PI * 0.45, wz: -tilt * 0.42,
+        fingers: [0.45, 0.52, 0.55, 0.58, 0.6], spread: 0.1,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      headX = -tilt * 0.1;
+      stepText = 'Bentuk tangan seperti cangkir, angkat dan miringkan ke mulut';
+      break;
+    }
+
+    case 'depan': {
+      const target = arm({
+        sx: -0.48, sz: -0.1, ex: -0.82, ez: 0.08,
+        wx: 0, wy: Math.PI,
+        fingers: [0.95, 0, 0.95, 0.95, 0.95], spread: 0.08,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      stepText = 'Luruskan telunjuk dan arahkan lurus ke depan';
+      break;
+    }
+
+    case 'belakang': {
+      const target = arm({
+        sx: -0.35, sz: -0.62, ex: -1.05, ez: 0.15,
+        wx: 0, wy: Math.PI,
+        fingers: [0.95, 0, 0.95, 0.95, 0.95], spread: 0.08,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      headY = -0.12;
+      stepText = 'Luruskan telunjuk dan arahkan ke belakang bahu';
+      break;
+    }
+
+    case 'jauh': {
+      const extend = smooth(Math.min(1, act * 1.5));
+      const target = arm({
+        sx: -0.35 - extend * 0.35, sz: -0.08, ex: -0.9 + extend * 0.45, ez: 0.12,
+        wx: 0, wy: Math.PI * 0.5,
+        fingers: [0, 0, 0, 0, 0], spread: 0.58,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      stepText = 'Mulai dekat dada, lalu dorong telapak terbuka menjauh ke depan';
+      break;
+    }
+
+    case 'permisi': {
+      const wave = Math.sin(act * Math.PI * 2) * 0.12;
+      const target = arm({
+        sx: -0.52, sz: -0.3, ex: -1.9, ez: 0.08,
+        wx: 0, wy: Math.PI, wz: wave,
+        fingers: [0, 0, 0, 0, 0], spread: 0.72,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      stepText = 'Angkat telapak terbuka setinggi bahu untuk meminta perhatian';
+      break;
+    }
+
+    case 'bantu-saya': {
+      const lift = smooth(Math.max(0, Math.sin(act * Math.PI)));
+      const targetL = arm({
+        sx: -0.58, sz: -0.12, ex: -1.12, ez: -0.35,
+        wx: 0.1, wy: 0, fingers: [0, 0, 0, 0, 0], spread: 0.15,
+      });
+      const targetR = arm({
+        sx: -0.66 - lift * 0.12, sz: 0.14, ex: -1.28 - lift * 0.12, ez: 0.36,
+        wx: 0.1, wy: -Math.PI * 0.5,
+        fingers: [0, 0.95, 0.95, 0.95, 0.95], spread: 0.12,
+      });
+      left = lerpArm(REST_ARM, targetL, blend);
+      right = lerpArm(REST_ARM, targetR, blend);
+      stepText = 'Telapak kiri menghadap ke atas, kepalan kanan dengan ibu jari tegak di atasnya';
+      break;
+    }
+
+    case 'ulang': {
+      const push = Math.sin(act * Math.PI * 4) * 0.18;
+      const target = arm({
+        sx: -0.42 - Math.max(0, push), sz: -0.08, ex: -0.92 + push, ez: 0.12,
+        wx: 0, wy: Math.PI * 0.5,
+        fingers: [0, 0, 0, 0, 0], spread: 0.5,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      stepText = 'Dorong telapak terbuka ke depan, tarik kembali, lalu ulangi';
+      break;
+    }
+
+    case 'ya': {
+      const nod = Math.sin(act * Math.PI * 2);
+      const target = arm({
+        sx: -0.55, sz: -0.22, ex: -2.02, ez: 0.05,
+        wx: 0, wy: Math.PI,
+        fingers: [0.95, 0, 0.95, 0.95, 0.95], spread: 0.12,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      headX = nod * 0.1;
+      stepText = 'Anggukkan kepala sekali dan pertahankan telunjuk tegak';
+      break;
+    }
+
+    case 'tidak': {
+      const no = Math.sin(act * Math.PI * 2) * 0.22;
+      const target = arm({
+        sx: -0.45, sz: 0.3 + no, ex: -0.85, ez: 0.15,
+        wx: 0, wy: Math.PI,
+        fingers: [0.95, 0, 0.95, 0.95, 0.95], spread: 0.08,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      headY = no * 0.18;
+      stepText = 'Gerakkan tangan bertelunjuk ke samping kanan satu kali';
+      break;
+    }
+
+    case 'apa-kabar': {
+      const wave = Math.sin(act * Math.PI * 2) * 0.14;
+      const target = arm({
+        sx: -0.52, sz: -0.34, ex: -1.9, ez: 0.08,
+        wx: 0, wy: Math.PI, wz: wave,
+        fingers: [0, 0, 0, 0, 0], spread: 0.78,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      headY = -0.06;
+      stepText = 'Hadapkan telapak ke lawan bicara dan lambaikan kecil satu atau dua kali';
+      break;
+    }
+
     case 'wave': {
       // Right hand raised to shoulder height, open palm facing viewer (+Z via wy=PI), waving left-right
       const waveSwing = Math.sin(act * Math.PI * 4) * 0.34;

@@ -932,15 +932,24 @@ export function buildVillageAlleys(region: 'jawa' | 'minang' | 'bali', tex: Vill
           box(g,gold,.82,.08,.14,px,1.65,d/2+.1);
         }
         if(kind==='clinic'){
-          box(g,terracotta,.76,.76,.12,0,2.0,d/2+.13);
-          box(g,creamWall,.18,.62,.05,0,2.0,d/2+.21);
-          box(g,creamWall,.62,.18,.05,0,2.0,d/2+.21);
+          // Puskesmas: clean white facade, green health stripe, and a clearly visible red medical cross.
+          box(g,new THREE.MeshStandardMaterial({color:0xf4f0df,roughness:.94}),1.25,.95,.1,0,2.0,d/2+.13);
+          box(g,new THREE.MeshStandardMaterial({color:0x3d9568,roughness:.82}),w,.16,.12,0,2.48,d/2+.12);
+          box(g,new THREE.MeshStandardMaterial({color:0xc83c32,roughness:.65}),.22,.78,.06,0,2.0,d/2+.22);
+          box(g,new THREE.MeshStandardMaterial({color:0xc83c32,roughness:.65}),.78,.22,.06,0,2.0,d/2+.22);
+          const clinicAwning=new THREE.Mesh(new THREE.BoxGeometry(1.5,.12,.8),new THREE.MeshStandardMaterial({color:0x4d9a73,roughness:.85}));
+          clinicAwning.position.set(0,2.72,d/2+.32);g.add(clinicAwning);
         } else if(kind==='mosque'){
           const dome=new THREE.Mesh(new THREE.SphereGeometry(.95,12,8,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0x5f9872,roughness:.72}));
           dome.position.set(0,2.48,0); dome.scale.y=.82; dome.castShadow=true; g.add(dome);
           const finial=new THREE.Mesh(new THREE.ConeGeometry(.13,.62,6),gold);finial.position.set(0,3.35,0);g.add(finial);
           const minaret=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,2.6,8),creamWall);minaret.position.set(w/2-.25,1.45,-d/2+.25);g.add(minaret);
           const minaretRoof=new THREE.Mesh(new THREE.ConeGeometry(.34,.65,8),terracotta);minaretRoof.position.set(w/2-.25,3.05,-d/2+.25);g.add(minaretRoof);
+          // Crescent marker above the dome distinguishes the mosque silhouette.
+          const crescent=new THREE.Mesh(new THREE.TorusGeometry(.2,.055,8,18),gold);
+          crescent.position.set(0,3.55,0);crescent.rotation.x=Math.PI/2;g.add(crescent);
+          const moonCut=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),new THREE.MeshStandardMaterial({color:0x5f9872,roughness:.72}));
+          moonCut.position.set(.09,3.58,.015);g.add(moonCut);
         } else if(kind==='market'){
           for(let n=0;n<3;n++){
             box(g,darkWood,1.05,.62,.62,-1.35+n*1.35,.55,d/2+.48);
@@ -952,8 +961,21 @@ export function buildVillageAlleys(region: 'jawa' | 'minang' | 'bali', tex: Vill
           box(g,terracotta,.72,.22,.16,0,2.58,d/2+.1);
           const bell=new THREE.Mesh(new THREE.SphereGeometry(.22,8,7),gold);bell.position.set(0,2.9,0);g.add(bell);
         } else if(kind==='hall'){
-          box(g,terracotta,1.5,.22,.14,0,2.58,d/2+.1);
-          box(g,gold,.14,.8,.12,0,1.85,d/2+.18);
+          // Balai desa: civic building with a broad front portico, steps, and Indonesian flag.
+          box(g,creamWall,w,2.35,.18,0,1.27,-d/2);
+          for(const px of [-w/2+.12,-w/4,w/4,w/2-.12]){
+            box(g,darkWood,.2,2.65,.2,px,1.38,d/2-.06);
+          }
+          box(g,stoneBase,2.5,.18,.9,0,.22,d/2+.45);
+          box(g,stoneBase,2.1,.18,.65,0,.42,d/2+.95);
+          box(g,terracotta,1.5,.24,.16,0,2.55,d/2+.12);
+          box(g,gold,.12,.7,.12,0,1.88,d/2+.2);
+          const flagPole=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,2.4,6),darkWood);
+          flagPole.position.set(-w/2-.45,1.25,0);g.add(flagPole);
+          const flagRed=new THREE.Mesh(new THREE.PlaneGeometry(.68,.24),new THREE.MeshStandardMaterial({color:0xc83d32,side:THREE.DoubleSide}));
+          flagRed.position.set(-w/2-.1,2.15,0);g.add(flagRed);
+          const flagWhite=new THREE.Mesh(new THREE.PlaneGeometry(.68,.24),new THREE.MeshStandardMaterial({color:0xfff5df,side:THREE.DoubleSide}));
+          flagWhite.position.set(-w/2-.1,1.91,0);g.add(flagWhite);
         } else {
           box(g,darkWood,1.1,.12,.72,0,.68,0);
           box(g,darkWood,.9,.14,.3,-.7,.44,.35);
@@ -963,7 +985,7 @@ export function buildVillageAlleys(region: 'jawa' | 'minang' | 'bali', tex: Vill
       const roofMesh=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.78,kind==='pendopo'?1.65:1.35,4),roofTile);
       roofMesh.rotation.y=Math.PI/4; roofMesh.position.y=kind==='pendopo'?3.35:3.05; roofMesh.castShadow=true; g.add(roofMesh);
       const ridge= new THREE.Mesh(new THREE.BoxGeometry(w*.72,.13,.18),darkWood);ridge.position.set(0,3.35,0);g.add(ridge);
-      addSign(g,label,0,2.55,d/2+.22,Math.min(4.2,Math.max(2.7,label.length*.13)));
+      if(kind!=='home') addSign(g,label,0,2.55,d/2+.22,Math.min(4.2,Math.max(2.7,label.length*.13)));
       village.add(g); return g;
     };
 
@@ -972,14 +994,14 @@ export function buildVillageAlleys(region: 'jawa' | 'minang' | 'bali', tex: Vill
     makeBuilding('RUMAH WARGA 2',-5,-17,Math.PI/2,'home',1);
     makeBuilding('RUMAH WARGA 3',5,-17,-Math.PI/2,'home',2);
     makeBuilding('RUMAH WARGA 4',17,-17,Math.PI,'home',3);
-    makeBuilding('RUMAH WARGA 5',-17,5,Math.PI/2,'home',4);
+    makeBuilding('RUMAH WARGA 5',-5,17,Math.PI/2,'home',4);
     makeBuilding('PUSKESMAS',-5,-5,Math.PI/2,'clinic');
     makeBuilding('MASJID',5,-5,-Math.PI/2,'mosque');
     makeBuilding('PASAR DESA',17,-5,Math.PI,'market');
     makeBuilding('SEKOLAH',-17,17,0,'school');
-    // Move both civic landmarks into the inner village block, away from the southern entrance gate.
-    makeBuilding('BALAI DESA',-5,5,Math.PI/2,'hall');
-    makeBuilding('PENDOPO',5,5,-Math.PI/2,'pendopo');
+    // Civic landmarks are placed deeper inside the village, in the west and east inner blocks.
+    makeBuilding('BALAI DESA',-17,5,Math.PI/2,'hall');
+    makeBuilding('PENDOPO',17,5,-Math.PI/2,'pendopo');
 
     // The main entrance is on the southern approach, aligned with the spawn-to-village road.
     const entrance=new THREE.Group(); entrance.position.set(0,0,23.2);

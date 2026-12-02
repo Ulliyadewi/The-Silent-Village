@@ -42,6 +42,12 @@ export function SettingsScreen({
     setDraftSettings({ ...settings });
   }, [settings]);
 
+  useEffect(() => {
+    const syncFullscreenState = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', syncFullscreenState);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreenState);
+  }, []);
+
   const hasUnsavedChanges = JSON.stringify(draftSettings) !== JSON.stringify(settings);
 
   const saveSettings = () => {

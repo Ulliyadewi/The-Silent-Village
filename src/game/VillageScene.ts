@@ -1103,10 +1103,18 @@ export class VillageSceneController {
     let mx = this.touchMove.x;
     let mz = this.touchMove.y;
 
-    const up = this.heldKeys.has('KeyW') || this.heldKeys.has('ArrowUp');
-    const down = this.heldKeys.has('KeyS') || this.heldKeys.has('ArrowDown');
-    const left = this.heldKeys.has('KeyA') || this.heldKeys.has('ArrowLeft');
-    const right = this.heldKeys.has('KeyD') || this.heldKeys.has('ArrowRight');
+    const up = this.controlScheme === 'wasd'
+      ? this.heldKeys.has('KeyW')
+      : this.heldKeys.has('ArrowUp');
+    const down = this.controlScheme === 'wasd'
+      ? this.heldKeys.has('KeyS')
+      : this.heldKeys.has('ArrowDown');
+    const left = this.controlScheme === 'wasd'
+      ? this.heldKeys.has('KeyA')
+      : this.heldKeys.has('ArrowLeft');
+    const right = this.controlScheme === 'wasd'
+      ? this.heldKeys.has('KeyD')
+      : this.heldKeys.has('ArrowRight');
 
     if (up) mz -= 1;
     if (down) mz += 1;

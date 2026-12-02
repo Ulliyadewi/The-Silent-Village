@@ -106,7 +106,7 @@ export function MainMenu({ progress, recentGains, onNavigate }: MainMenuProps) {
           className="pixel-btn-cream inline-flex items-center gap-2 px-4 py-2 text-xs font-bold cursor-pointer whitespace-nowrap"
         >
           <ArrowLeft className="w-4 h-4 text-[#8f4a07]" />
-          Title Screen
+          Main Menu
         </button>
 
         <XpBadge xp={progress.xp} recentGains={recentGains} />

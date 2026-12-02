@@ -436,6 +436,38 @@ export function sampleBisindoPose(preset: HandPosePreset, tNorm: number): FullSi
       break;
     }
 
+    case 'four-fingers': {
+      const target = arm({
+        sx: -0.55,
+        sz: -0.22,
+        ex: -2.02,
+        ez: 0.05,
+        wx: 0,
+        wy: Math.PI,
+        fingers: [0.95, 0, 0, 0, 0],
+        spread: 0.62,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      stepText = 'Buka empat jari, tekuk ibu jari ke arah telapak';
+      break;
+    }
+
+    case 'five-fingers': {
+      const target = arm({
+        sx: -0.55,
+        sz: -0.22,
+        ex: -2.02,
+        ez: 0.05,
+        wx: 0,
+        wy: Math.PI,
+        fingers: [0, 0, 0, 0, 0],
+        spread: 0.82,
+      });
+      right = lerpArm(REST_ARM, target, blend);
+      stepText = 'Buka seluruh lima jari menghadap ke depan';
+      break;
+    }
+
     case 'left-sweep': {
       // Point cleanly toward viewer's left (-X)
       const sweep = smooth(Math.min(1, act * 1.4));

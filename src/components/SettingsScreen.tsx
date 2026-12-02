@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -30,11 +30,26 @@ export function SettingsScreen({
   onBack,
   backLabel = 'Kembali ke Menu',
 }: SettingsScreenProps) {
+  const [draftSettings, setDraftSettings] = useState<GameSettings>({ ...settings });
+  const [savedMessage, setSavedMessage] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(
     typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false,
   );
   const [resetDoneMsg, setResetDoneMsg] = useState(false);
+
+  useEffect(() => {
+    setDraftSettings({ ...settings });
+  }, [settings]);
+
+  const hasUnsavedChanges = JSON.stringify(draftSettings) !== JSON.stringify(settings);
+
+  const saveSettings = () => {
+    soundEngine.playClick();
+    onUpdateSettings({ ...draftSettings });
+    setSavedMessage(true);
+    window.setTimeout(() => setSavedMessage(false), 2500);
+  };
 
   const toggleFullscreen = async () => {
     soundEngine.playClick();
@@ -73,7 +88,7 @@ export function SettingsScreen({
                 Pengaturan Permainan
               </h1>
               <p className="text-xs font-semibold text-[#593f2b] mt-0.5">
-                Semua perubahan otomatis disimpan ke perangkat Anda
+                Atur preferensi permainan, lalu tekan Simpan Pengaturan
               </p>
             </div>
           </div>
@@ -91,14 +106,14 @@ export function SettingsScreen({
                 </div>
               </div>
               <span className="font-mono-tabular text-sm font-bold text-[#8f4a07] w-12 text-right">
-                {settings.musicVolume}%
+                {draftSettings.musicVolume}%
               </span>
             </div>
             <input
               type="range"
               min={0}
               max={100}
-              value={settings.musicVolume}
+              value={draftSettings.musicVolume}
               onChange={(e) =>
                 onUpdateSettings({ ...settings, musicVolume: Number(e.target.value) })
               }
@@ -116,14 +131,14 @@ export function SettingsScreen({
                 </div>
               </div>
               <span className="font-mono-tabular text-sm font-bold text-[#8f4a07] w-12 text-right">
-                {settings.sfxVolume}%
+                {draftSettings.sfxVolume}%
               </span>
             </div>
             <input
               type="range"
               min={0}
               max={100}
-              value={settings.sfxVolume}
+              value={draftSettings.sfxVolume}
               onChange={(e) => {
                 onUpdateSettings({ ...settings, sfxVolume: Number(e.target.value) });
               }}
@@ -149,7 +164,7 @@ export function SettingsScreen({
                       onUpdateSettings({ ...settings, graphicsQuality: q });
                     }}
                     className={`py-2 text-xs font-bold capitalize cursor-pointer ${
-                      settings.graphicsQuality === q
+                      draftSettings.graphicsQuality === q
                         ? 'pixel-btn-primary'
                         : 'pixel-box-inner text-[#4a3323]'
                     }`}
@@ -167,7 +182,7 @@ export function SettingsScreen({
                   Sensitivitas Kamera
                 </span>
                 <span className="font-mono-tabular text-xs font-bold text-[#8f4a07]">
-                  {settings.cameraSensitivity.toFixed(1)}x
+                  {draftSettings.cameraSensitivity.toFixed(1)}x
                 </span>
               </div>
               <input
@@ -175,7 +190,7 @@ export function SettingsScreen({
                 min={0.5}
                 max={2.0}
                 step={0.1}
-                value={settings.cameraSensitivity}
+                value={draftSettings.cameraSensitivity}
                 onChange={(e) =>
                   onUpdateSettings({
                     ...settings,
@@ -209,7 +224,7 @@ export function SettingsScreen({
                       onUpdateSettings({ ...settings, controlScheme: c.id });
                     }}
                     className={`py-2 text-xs font-bold cursor-pointer ${
-                      settings.controlScheme === c.id
+                      draftSettings.controlScheme === c.id
                         ? 'pixel-btn-primary'
                         : 'pixel-box-inner text-[#4a3323]'
                     }`}
@@ -240,7 +255,7 @@ export function SettingsScreen({
                       onUpdateSettings({ ...settings, language: lang.id });
                     }}
                     className={`py-2 text-xs font-bold cursor-pointer ${
-                      settings.language === lang.id
+                      draftSettings.language === lang.id
                         ? 'pixel-btn-primary'
                         : 'pixel-box-inner text-[#4a3323]'
                     }`}
@@ -268,6 +283,24 @@ export function SettingsScreen({
                 {isFullscreen ? 'Keluar Layar Penuh' : 'Aktifkan Layar Penuh'}
               </button>
             </div>
+          </div>
+
+<div className="flex flex-wrap items-center justify-between gap-3 pixel-card p-4">
+            <div className="text-xs font-medium text-[#593f2b]">
+              {savedMessage
+                ? 'Pengaturan berhasil disimpan.'
+                : hasUnsavedChanges
+                  ? 'Ada perubahan yang belum disimpan.'
+                  : 'Semua pengaturan sudah tersimpan.'}
+            </div>
+            <button
+              type="button"
+              onClick={saveSettings}
+              disabled={!hasUnsavedChanges}
+              className="pixel-btn-primary px-6 py-3 text-sm font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Simpan Pengaturan
+            </button>
           </div>
 
           {/* Reset Progress Section */}

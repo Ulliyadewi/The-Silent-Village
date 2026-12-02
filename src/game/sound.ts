@@ -28,7 +28,16 @@ class SoundEngine {
 
   public setVolumes(musicVolumePct: number, sfxVolumePct: number) {
     this.musicVol = Math.max(0, Math.min(1, musicVolumePct / 100));
-    if (this.musicAudio) this.musicAudio.volume = this.musicVol;
+    if (this.musicAudio) {
+      const regionalScale = this.currentRegion === 'minang' ? 0.68 : 1;
+      this.musicAudio.volume = this.musicVol * regionalScale;
+    }
+    if (this.outgoingAudio) {
+      this.outgoingAudio.volume = this.musicVol;
+    }
+    if (this.menuGain && this.ctx) {
+      this.menuGain.gain.setTargetAtTime(this.musicVol * 0.34, this.ctx.currentTime, 0.12);
+    }
     this.sfxVol = Math.max(0, Math.min(1, sfxVolumePct / 100));
   }
 

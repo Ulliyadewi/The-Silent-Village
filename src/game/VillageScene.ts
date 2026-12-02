@@ -474,9 +474,9 @@ export class VillageSceneController {
 
     // A dedicated stone approach connects the spawn point outside the gate to the village road.
     const entrancePathMat = new THREE.MeshStandardMaterial({ color: 0xcbbd9d, roughness: 0.96 });
-    const entrancePath = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 13.8), entrancePathMat);
+    const entrancePath = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 22.0), entrancePathMat);
     entrancePath.rotation.x = -Math.PI / 2;
-    entrancePath.position.set(-34, 0.045, 20.15);
+    entrancePath.position.set(-34, 0.045, 16.3);
     entrancePath.receiveShadow = true;
     this.scene.add(entrancePath);
 

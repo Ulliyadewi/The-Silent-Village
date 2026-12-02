@@ -977,8 +977,9 @@ export function buildVillageAlleys(region: 'jawa' | 'minang' | 'bali', tex: Vill
     makeBuilding('MASJID',5,-5,-Math.PI/2,'mosque');
     makeBuilding('PASAR DESA',17,-5,Math.PI,'market');
     makeBuilding('SEKOLAH',-17,17,0,'school');
-    makeBuilding('BALAI DESA',-5,17,Math.PI/2,'hall');
-    makeBuilding('PENDOPO',5,17,-Math.PI/2,'pendopo');
+    // Move both civic landmarks into the inner village block, away from the southern entrance gate.
+    makeBuilding('BALAI DESA',-5,5,Math.PI/2,'hall');
+    makeBuilding('PENDOPO',5,5,-Math.PI/2,'pendopo');
 
     // The main entrance is on the southern approach, aligned with the spawn-to-village road.
     const entrance=new THREE.Group(); entrance.position.set(0,0,23.2);
@@ -1011,7 +1012,7 @@ export function buildVillageAlleys(region: 'jawa' | 'minang' | 'bali', tex: Vill
     for(const [x,z] of [[-13,-13],[2,-13],[13,-2],[-13,2],[2,13],[-2,-2],[13,13],[-2,22]] as number[][]) addLamp(x,z);
 
     // Small garden pockets with benches and a fish pond, positioned inside an unused block.
-    const garden=new THREE.Group();garden.position.set(5,0,5);
+    const garden=new THREE.Group();garden.position.set(17,0,17);
     const lawn=new THREE.Mesh(new THREE.BoxGeometry(7.6,.08,7.2),gardenGreen);lawn.position.y=.04;garden.add(lawn);
     const pondRim=new THREE.Mesh(new THREE.CylinderGeometry(2.0,2.15,.34,16),stoneBase);pondRim.position.set(0,.23,0);garden.add(pondRim);
     const pondWater=new THREE.Mesh(new THREE.CircleGeometry(1.82,20),new THREE.MeshStandardMaterial({color:0x55a9b5,roughness:.22,metalness:.08}));pondWater.rotation.x=-Math.PI/2;pondWater.position.y=.42;garden.add(pondWater);

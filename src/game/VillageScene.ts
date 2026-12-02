@@ -428,50 +428,6 @@ export class VillageSceneController {
     makeGate(17, -3.2);
 
 
-    // First-entry gate to Kampung Jawa: Alex starts outside and walks north through this open arch.
-    const entryWood = new THREE.MeshStandardMaterial({ color: 0x70472b, roughness: 0.86 });
-    const entryTrim = new THREE.MeshStandardMaterial({ color: 0xd9ad62, roughness: 0.58, metalness: 0.12 });
-    const entrySign = new THREE.MeshStandardMaterial({ color: 0x4d2e1b, roughness: 0.9 });
-    const entryGate = new THREE.Group();
-    entryGate.position.set(-34, 0, 13.4);
-
-    // Wide, unobstructed central passage with two sturdy wooden pillars.
-    for (const side of [-1, 1]) {
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 3.15, 0.48), entryWood);
-      pillar.position.set(side * 3.15, 1.56, 0);
-      pillar.castShadow = true;
-      entryGate.add(pillar);
-
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.28, 0.78), entryTrim);
-      base.position.set(side * 3.15, 0.14, 0);
-      entryGate.add(base);
-
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.22, 0.72), entryTrim);
-      cap.position.set(side * 3.15, 3.18, 0);
-      entryGate.add(cap);
-    }
-
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(6.75, 0.38, 0.52), entryWood);
-    lintel.position.set(0, 3.12, 0);
-    lintel.castShadow = true;
-    entryGate.add(lintel);
-
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.15, 1.15, 4), entryTrim);
-    roof.rotation.y = Math.PI / 4;
-    roof.position.set(0, 3.82, 0);
-    roof.castShadow = true;
-    entryGate.add(roof);
-
-    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.62, 0.16), entrySign);
-    signBoard.position.set(0, 2.45, 0.3);
-    entryGate.add(signBoard);
-
-    // Small gold plaques frame the entrance; the center remains fully open for the player.
-    const signFace = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.42, 0.035), entryTrim);
-    signFace.position.set(0, 2.45, 0.405);
-    entryGate.add(signFace);
-    this.scene.add(entryGate);
-
     // A dedicated stone approach connects the spawn point outside the gate to the village road.
     const entrancePathMat = new THREE.MeshStandardMaterial({ color: 0xcbbd9d, roughness: 0.96 });
     const entrancePath = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 22.0), entrancePathMat);
@@ -480,18 +436,6 @@ export class VillageSceneController {
     entrancePath.receiveShadow = true;
     this.scene.add(entrancePath);
 
-    // Low guide fences make the approach read as a deliberate entrance without blocking movement.
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 4; i++) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.72, 0.16), entryWood);
-        post.position.set(-34 + side * 3.35, 0.36, 16.2 + i * 2.15);
-        post.castShadow = true;
-        this.scene.add(post);
-      }
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 7.2), entryWood);
-      rail.position.set(-34 + side * 3.35, 0.62, 19.35);
-      this.scene.add(rail);
-    }
 
     // Each locked region is grouped so the whole night overlay disappears when unlocked.
     for (const centerX of [0, 34]) {

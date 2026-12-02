@@ -39,14 +39,12 @@ export function TitleScreen({ onEnterMenu }: TitleScreenProps) {
         <span className="pointer-events-none absolute bottom-1.5 left-1.5 w-2 h-2 bg-[#8f4a07]" />
         <span className="pointer-events-none absolute bottom-1.5 right-1.5 w-2 h-2 bg-[#8f4a07]" />
 
-        <h1
-          className="font-display font-bold text-xl sm:text-2xl text-[#24170f] leading-tight text-balance"
-          style={{
-            textShadow: '2px 2px 0 #d9a13b',
-          }}
-        >
-          THE SILENT VILLAGE
-        </h1>
+        <img
+          src={`${import.meta.env.BASE_URL}assets/logo_title.svg`}
+          alt="The Silent Village"
+          className="w-[min(100%,280px)] max-h-[150px] object-contain drop-shadow-[3px_4px_0_rgba(43,29,20,0.35)]"
+          draggable={false}
+        />
 
         <div className="w-36 h-1 bg-[#2b1d14]" />
 

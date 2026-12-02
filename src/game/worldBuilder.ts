@@ -994,14 +994,15 @@ export function buildVillageAlleys(region: 'jawa' | 'minang' | 'bali', tex: Vill
     makeBuilding('RUMAH WARGA 2',-5,-17,Math.PI/2,'home',1);
     makeBuilding('RUMAH WARGA 3',5,-17,-Math.PI/2,'home',2);
     makeBuilding('RUMAH WARGA 4',17,-17,Math.PI,'home',3);
-    makeBuilding('RUMAH WARGA 5',-5,17,Math.PI/2,'home',4);
+    // Keep all five homes inside the village blocks, away from the southern entrance gate.
+    makeBuilding('RUMAH WARGA 5',-17,-5,Math.PI/2,'home',4);
     makeBuilding('PUSKESMAS',-5,-5,Math.PI/2,'clinic');
     makeBuilding('MASJID',5,-5,-Math.PI/2,'mosque');
     makeBuilding('PASAR DESA',17,-5,Math.PI,'market');
     makeBuilding('SEKOLAH',-17,17,0,'school');
-    // Civic landmarks are placed deeper inside the village, in the west and east inner blocks.
+    // The pendopo is the central landmark of the village; the balai desa remains in the inner west block.
     makeBuilding('BALAI DESA',-17,5,Math.PI/2,'hall');
-    makeBuilding('PENDOPO',17,5,-Math.PI/2,'pendopo');
+    makeBuilding('PENDOPO',5,5,-Math.PI/2,'pendopo');
 
     // The main entrance is on the southern approach, aligned with the spawn-to-village road.
     const entrance=new THREE.Group(); entrance.position.set(0,0,23.2);

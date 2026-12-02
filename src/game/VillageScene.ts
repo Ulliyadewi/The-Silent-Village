@@ -7,7 +7,6 @@ import {
   buildVillageAlleys,
   buildRegionalVillagePlan,
   buildCharacterRig,
-  buildJawaDistrict,
   buildMinangDistrict,
   CharacterRig,
 } from './worldBuilder';
@@ -375,11 +374,7 @@ export class VillageSceneController {
   }
 
   private buildDistricts() {
-    const jawa = buildJawaDistrict(this.textures);
-    jawa.position.set(-34, 0, -2.5);
-    this.scene.add(jawa);
-    this.registerStaticColliders(jawa);
-
+    // Kampung Jawa is fully composed by buildVillageAlleys to avoid duplicate overlapping buildings.
     const minang = buildMinangDistrict(this.textures);
     minang.position.set(0, 0, -2.5);
     this.scene.add(minang);

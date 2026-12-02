@@ -40,7 +40,7 @@ export function TitleScreen({ onEnterMenu }: TitleScreenProps) {
         <span className="pointer-events-none absolute bottom-1.5 right-1.5 w-2 h-2 bg-[#8f4a07]" />
 
         <img
-          src={`${import.meta.env.BASE_URL}assets/logo_title.svg`}
+          src="https://raw.githubusercontent.com/Ulliyadewi/The-Silent-Village/main/logo_title.png"
           alt="The Silent Village"
           className="w-[min(100%,280px)] max-h-[150px] object-contain drop-shadow-[3px_4px_0_rgba(43,29,20,0.35)]"
           draggable={false}

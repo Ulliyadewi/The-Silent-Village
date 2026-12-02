@@ -115,7 +115,7 @@ export function SettingsScreen({
               max={100}
               value={draftSettings.musicVolume}
               onChange={(e) =>
-                onUpdateSettings({ ...settings, musicVolume: Number(e.target.value) })
+                setDraftSettings({ ...draftSettings, musicVolume: Number(e.target.value) })
               }
               className="pixel-range"
             />
@@ -140,7 +140,7 @@ export function SettingsScreen({
               max={100}
               value={draftSettings.sfxVolume}
               onChange={(e) => {
-                onUpdateSettings({ ...settings, sfxVolume: Number(e.target.value) });
+                setDraftSettings({ ...draftSettings, sfxVolume: Number(e.target.value) });
               }}
               onPointerUp={() => soundEngine.playClick()}
               className="pixel-range"
@@ -161,7 +161,7 @@ export function SettingsScreen({
                     type="button"
                     onClick={() => {
                       soundEngine.playClick();
-                      onUpdateSettings({ ...settings, graphicsQuality: q });
+                      setDraftSettings({ ...draftSettings, graphicsQuality: q });
                     }}
                     className={`py-2 text-xs font-bold capitalize cursor-pointer ${
                       draftSettings.graphicsQuality === q
@@ -192,8 +192,8 @@ export function SettingsScreen({
                 step={0.1}
                 value={draftSettings.cameraSensitivity}
                 onChange={(e) =>
-                  onUpdateSettings({
-                    ...settings,
+                  setDraftSettings({
+                    ...draftSettings,
                     cameraSensitivity: Number(e.target.value),
                   })
                 }
@@ -221,7 +221,7 @@ export function SettingsScreen({
                     type="button"
                     onClick={() => {
                       soundEngine.playClick();
-                      onUpdateSettings({ ...settings, controlScheme: c.id });
+                      setDraftSettings({ ...draftSettings, controlScheme: c.id });
                     }}
                     className={`py-2 text-xs font-bold cursor-pointer ${
                       draftSettings.controlScheme === c.id
@@ -252,7 +252,7 @@ export function SettingsScreen({
                     type="button"
                     onClick={() => {
                       soundEngine.playClick();
-                      onUpdateSettings({ ...settings, language: lang.id });
+                      setDraftSettings({ ...draftSettings, language: lang.id });
                     }}
                     className={`py-2 text-xs font-bold cursor-pointer ${
                       draftSettings.language === lang.id
